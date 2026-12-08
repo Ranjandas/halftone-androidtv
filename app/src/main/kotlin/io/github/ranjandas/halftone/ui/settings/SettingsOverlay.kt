@@ -8,6 +8,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,10 +41,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ranjandas.halftone.core.AVATARS
 import io.github.ranjandas.halftone.core.ClockAndEdition
 import io.github.ranjandas.halftone.core.DayPart
 import io.github.ranjandas.halftone.core.DayPartCalculator
@@ -52,6 +58,7 @@ import io.github.ranjandas.halftone.core.HalftoneTheme
 import io.github.ranjandas.halftone.core.HalftoneThemes
 import io.github.ranjandas.halftone.core.HomeSection
 import io.github.ranjandas.halftone.core.IconStyle
+import io.github.ranjandas.halftone.core.MAX_PROFILES
 import io.github.ranjandas.halftone.core.MotionMode
 import io.github.ranjandas.halftone.core.PatternResolver
 import io.github.ranjandas.halftone.core.PatternSize
@@ -67,10 +74,12 @@ import io.github.ranjandas.halftone.ui.components.HalftoneFocusable
 import io.github.ranjandas.halftone.ui.components.HalftoneVectorIcon
 import io.github.ranjandas.halftone.ui.components.QrCodeView
 import io.github.ranjandas.halftone.ui.components.rememberTileIconColor
+import io.github.ranjandas.halftone.ui.home.ProfileAvatarCircle
 import io.github.ranjandas.halftone.ui.theme.HalftoneTypography
 import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
 import kotlin.math.hypot
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsOverlay(
     store: HalftoneStore,
@@ -82,11 +91,18 @@ fun SettingsOverlay(
     previewPart: DayPart?,
     previewLate: Boolean,
     onUpdateSettings: ((ProfileSettings) -> ProfileSettings) -> Unit,
+    onUpdateStore: ((HalftoneStore) -> HalftoneStore) -> Unit = {},
     onResetProfile: () -> Unit,
     onPreviewPartChange: (DayPart?) -> Unit,
     onPreviewLateChange: (Boolean) -> Unit,
     onOpenPlacePicker: () -> Unit = {},
     onOpenCalendarLink: () -> Unit = {},
+    onOpenWho: () -> Unit = {},
+    onRenameProfile: (ProfileInfo) -> Unit = {},
+    onAddProfile: () -> Unit = {},
+    onConfigurePin: () -> Unit = {},
+    onRemovePin: () -> Unit = {},
+    onRemoveProfile: (ProfileInfo) -> Unit = {},
     onOpenHomeSettings: () -> Unit,
     onOpenDeviceSettings: () -> Unit,
     onFlash: () -> Unit,
@@ -631,10 +647,168 @@ fun SettingsOverlay(
                             }
                         },
                     )
+                    PreferencePairRow(
+                        left = {
+                            SegmentedPrefRow(
+                                label = "Ask who's watching at start",
+                                options = listOf("false" to "No", "true" to "Yes"),
+                                currentValue = store.ask.toString(),
+                                testPrefix = "pref_ask",
+                                motionMode = motionMode,
+                                onSelect = { valId ->
+                                    onUpdateStore { s -> s.copy(ask = valId == "true") }
+                                },
+                            )
+                        },
+                        right = {},
+                    )
                 }
             }
 
-            // 6. Try it out (non-persisted previews)
+            // 6. Profiles management
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text("Profiles", fontSize = 28.sp, color = palette.soft)
+
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    store.profiles.forEach { p ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_row_${p.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        ) {
+                            ProfileAvatarCircle(profile = p, sizeDp = 64)
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(color = palette.ink, fontWeight = FontWeight.Medium)) {
+                                        append(p.name)
+                                    }
+                                    if (p.kids && p.name != "Kids") {
+                                        withStyle(SpanStyle(color = palette.soft, fontSize = 22.sp)) {
+                                            append(" · Kids")
+                                        }
+                                    }
+                                    if (p.id == store.cur) {
+                                        withStyle(SpanStyle(color = palette.soft, fontSize = 22.sp)) {
+                                            append(" · on now")
+                                        }
+                                    }
+                                },
+                                fontSize = 26.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                SettingsActionPill(
+                                    label = "Rename",
+                                    tag = "prof_rename_${p.id}",
+                                    motionMode = motionMode,
+                                    onClick = { onRenameProfile(p) },
+                                )
+                                SettingsActionPill(
+                                    label = "Picture",
+                                    tag = "prof_avatar_${p.id}",
+                                    motionMode = motionMode,
+                                    onClick = {
+                                        onUpdateStore { s ->
+                                            s.copy(
+                                                profiles = s.profiles.map {
+                                                    if (it.id == p.id) {
+                                                        it.copy(avatar = SettingsLogic.cycle(AVATARS, it.avatar))
+                                                    } else {
+                                                        it
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    },
+                                )
+                                SettingsActionPill(
+                                    label = "Colour",
+                                    accentColor = palette.processColor(p.ink + 1),
+                                    tag = "prof_ink_${p.id}",
+                                    motionMode = motionMode,
+                                    onClick = {
+                                        onUpdateStore { s ->
+                                            s.copy(
+                                                profiles = s.profiles.map {
+                                                    if (it.id == p.id) it.copy(ink = (it.ink + 1) % 5) else it
+                                                },
+                                            )
+                                        }
+                                    },
+                                )
+                                if (SettingsLogic.canToggleKids(store.profiles, p.id)) {
+                                    SettingsActionPill(
+                                        label = if (p.kids) "Not Kids" else "Make Kids",
+                                        tag = "prof_kids_${p.id}",
+                                        motionMode = motionMode,
+                                        onClick = {
+                                            onUpdateStore { s ->
+                                                s.copy(
+                                                    profiles = s.profiles.map {
+                                                        if (it.id == p.id) it.copy(kids = !it.kids) else it
+                                                    },
+                                                )
+                                            }
+                                            onFlash()
+                                        },
+                                    )
+                                }
+                                if (SettingsLogic.canRemoveProfile(store.profiles, p.id, store.cur)) {
+                                    SettingsActionPill(
+                                        label = "Remove",
+                                        tag = "prof_remove_${p.id}",
+                                        motionMode = motionMode,
+                                        onClick = { onRemoveProfile(p) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (store.profiles.size < MAX_PROFILES) {
+                        SettingsActionPill(
+                            label = "Add a profile",
+                            tag = "prof_add",
+                            motionMode = motionMode,
+                            onClick = onAddProfile,
+                        )
+                    }
+                    SettingsActionPill(
+                        label = if (SettingsLogic.validPin(store.pin)) "Change Kids PIN" else "Set a Kids PIN",
+                        tag = "prof_pin",
+                        motionMode = motionMode,
+                        onClick = onConfigurePin,
+                    )
+                    if (SettingsLogic.validPin(store.pin)) {
+                        SettingsActionPill(
+                            label = "Remove PIN",
+                            tag = "prof_nopin",
+                            motionMode = motionMode,
+                            onClick = onRemovePin,
+                        )
+                    }
+                    Text(
+                        text = if (SettingsLogic.validPin(store.pin)) {
+                            "Leaving a Kids profile, or opening settings in one, needs the PIN."
+                        } else {
+                            "With a PIN, Kids can't switch profile or open settings on their own."
+                        },
+                        fontSize = 22.sp,
+                        color = palette.soft,
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    )
+                }
+            }
+
+            // 7. Try it out (non-persisted previews)
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Try it out", fontSize = 28.sp, color = palette.soft)
@@ -671,9 +845,35 @@ fun SettingsOverlay(
                         )
                     },
                 )
+                PreferencePairRow(
+                    left = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Profiles", fontSize = 26.sp, color = palette.ink)
+                            HalftoneFocusable(
+                                onClick = onOpenWho,
+                                cornerRadius = 999.dp,
+                                tinted = false,
+                                motionMode = motionMode,
+                                modifier = Modifier.testTag("open_who_from_settings"),
+                            ) {
+                                Text(
+                                    text = "Switch profile",
+                                    fontSize = 23.sp,
+                                    color = palette.ink,
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                )
+                            }
+                        }
+                    },
+                    right = {},
+                )
             }
 
-            // 7. About Halftone
+            // 8. About Halftone
             AboutHalftoneSection(
                 aboutInfo = aboutInfo,
                 motionMode = motionMode,
@@ -1147,5 +1347,31 @@ private fun SegmentedPrefRow(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsActionPill(
+    label: String,
+    tag: String,
+    motionMode: MotionMode,
+    accentColor: Color = LocalHalftonePalette.current.accent,
+    onClick: () -> Unit,
+) {
+    val palette = LocalHalftonePalette.current
+    HalftoneFocusable(
+        onClick = onClick,
+        accentColor = accentColor,
+        cornerRadius = 999.dp,
+        tinted = false,
+        motionMode = motionMode,
+        modifier = Modifier.testTag(tag),
+    ) {
+        Text(
+            text = label,
+            fontSize = 22.sp,
+            color = palette.ink,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+        )
     }
 }
