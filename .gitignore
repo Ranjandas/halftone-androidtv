@@ -1,0 +1,17 @@
+# Gradle & build outputs
+.gradle/
+build/
+*/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local configuration & secrets
+local.properties
+*.keystore
+*.jks
+
+# IDE & OS
+.idea/
+captures/
+.cxx/
+*.iml
+.DS_Store
