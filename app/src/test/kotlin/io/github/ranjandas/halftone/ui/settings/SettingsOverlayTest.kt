@@ -44,6 +44,7 @@ class SettingsOverlayTest {
         var flashCount by mutableIntStateOf(0)
         var homeSettingsOpened = 0
         var deviceSettingsOpened = 0
+        var placePickerOpened = 0
         var closedCount = 0
 
         val about = AppAboutInfo(
@@ -78,6 +79,7 @@ class SettingsOverlayTest {
                     onResetProfile = { settingsState = ProfileSettings() },
                     onPreviewPartChange = { previewPart = it },
                     onPreviewLateChange = { previewLate = it },
+                    onOpenPlacePicker = { placePickerOpened++ },
                     onOpenHomeSettings = { homeSettingsOpened++ },
                     onOpenDeviceSettings = { deviceSettingsOpened++ },
                     onFlash = { flashCount++ },
@@ -105,7 +107,7 @@ class SettingsOverlayTest {
         composeRule.onNodeWithTag("toggle_weather").performScrollTo().performClick()
         assertFalse(settingsState.show["weather"] == true)
 
-        // Preferences + unhide + Android settings
+        // Preferences + unhide + Android settings + Weather location
         composeRule.onNodeWithTag("pref_unit_F").performScrollTo().performClick()
         assertEquals("F", settingsState.unit)
 
@@ -117,6 +119,9 @@ class SettingsOverlayTest {
 
         composeRule.onNodeWithTag("open_android_settings").performScrollTo().performClick()
         assertEquals(1, deviceSettingsOpened)
+
+        composeRule.onNodeWithTag("open_place_picker").performScrollTo().performClick()
+        assertEquals(1, placePickerOpened)
 
         // Preview controls
         composeRule.onNodeWithTag("prev_part_night").performScrollTo().performClick()
