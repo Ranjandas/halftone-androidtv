@@ -47,6 +47,7 @@ class SettingsOverlayTest {
         var homeSettingsOpened = 0
         var deviceSettingsOpened = 0
         var placePickerOpened = 0
+        var calendarLinkOpened = 0
         var closedCount = 0
 
         val about = AppAboutInfo(
@@ -82,6 +83,7 @@ class SettingsOverlayTest {
                     onPreviewPartChange = { previewPart = it },
                     onPreviewLateChange = { previewLate = it },
                     onOpenPlacePicker = { placePickerOpened++ },
+                    onOpenCalendarLink = { calendarLinkOpened++ },
                     onOpenHomeSettings = { homeSettingsOpened++ },
                     onOpenDeviceSettings = { deviceSettingsOpened++ },
                     onFlash = { flashCount++ },
@@ -109,7 +111,7 @@ class SettingsOverlayTest {
         composeRule.onNodeWithTag("toggle_weather").performScrollTo().performClick()
         assertFalse(settingsState.show["weather"] == true)
 
-        // Preferences + unhide + Android settings + Weather location
+        // Preferences + unhide + Android settings + Weather location + Calendar line
         composeRule.onNodeWithTag("pref_unit_F").performScrollTo().performClick()
         assertEquals("F", settingsState.unit)
 
@@ -124,6 +126,11 @@ class SettingsOverlayTest {
 
         composeRule.onNodeWithTag("open_place_picker").performScrollTo().performClick()
         assertEquals(1, placePickerOpened)
+
+        composeRule.onNodeWithTag("open_calendar_link").performScrollTo()
+        composeRule.onNodeWithText("Add iCal link").assertExists()
+        composeRule.onNodeWithTag("open_calendar_link").performClick()
+        assertEquals(1, calendarLinkOpened)
 
         // Preview controls
         composeRule.onNodeWithTag("prev_part_night").performScrollTo().performClick()
@@ -167,7 +174,7 @@ class SettingsOverlayTest {
         composeRule.setContent {
             TvStageLayout(palette = palette) {
                 SettingsOverlay(
-                    store = HalftoneStore(),
+                    store = HalftoneStore(calendar = "https://example.com/cal.ics"),
                     profile = ProfileInfo(id = "you", name = "You", ink = 0),
                     settings = ProfileSettings(),
                     aboutInfo = AppAboutInfo(
@@ -211,5 +218,7 @@ class SettingsOverlayTest {
         composeRule.onNodeWithText("Day · from 8:00 am").assertExists()
         composeRule.onNodeWithText("Golden hour · from 6:30 pm").assertExists()
         composeRule.onNodeWithText("Night · from 8:30 pm").assertExists()
+        composeRule.onNodeWithTag("open_calendar_link").performScrollTo()
+        composeRule.onNodeWithText("Linked · Change").assertExists()
     }
 }

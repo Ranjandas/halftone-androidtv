@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ranjandas.halftone.core.CalendarLogic
 import io.github.ranjandas.halftone.core.ClockAndEdition
 import io.github.ranjandas.halftone.core.DayPart
 import io.github.ranjandas.halftone.core.DayPartCalculator
@@ -44,11 +45,13 @@ import io.github.ranjandas.halftone.core.Place
 import io.github.ranjandas.halftone.core.SettingsLogic
 import io.github.ranjandas.halftone.core.WallpaperPattern
 import io.github.ranjandas.halftone.data.AppRepository
+import io.github.ranjandas.halftone.data.CalendarRepository
 import io.github.ranjandas.halftone.data.DeviceInfoProvider
 import io.github.ranjandas.halftone.data.SettingsRepository
 import io.github.ranjandas.halftone.data.WeatherRepository
 import io.github.ranjandas.halftone.ui.home.HomeScreen
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
+import io.github.ranjandas.halftone.ui.overlays.CalendarLinkOverlay
 import io.github.ranjandas.halftone.ui.overlays.PlacePickerOverlay
 import io.github.ranjandas.halftone.ui.settings.SettingsOverlay
 import io.github.ranjandas.halftone.ui.theme.TvStageLayout
@@ -67,6 +70,7 @@ enum class ActiveLayer {
     HOME,
     SETTINGS,
     PLACE,
+    CALENDAR,
 }
 
 @Composable
@@ -74,29 +78,38 @@ fun HalftoneApp(
     settingsRepository: SettingsRepository,
     appRepository: AppRepository,
     weatherRepository: WeatherRepository? = null,
+    calendarRepository: CalendarRepository? = null,
     rendererOverride: WallpaperRendererKind? = null,
 ) {
     val context = LocalContext.current
     val resolvedWeatherRepo = remember(weatherRepository, context) {
         weatherRepository ?: WeatherRepository(context)
     }
+    val resolvedCalendarRepo = remember(calendarRepository, context) {
+        calendarRepository ?: CalendarRepository(context)
+    }
 
     val store by settingsRepository.storeFlow.collectAsState(initial = HalftoneStore())
     val installedApps by appRepository.installedApps.collectAsState()
     val weatherState by resolvedWeatherRepo.state.collectAsState()
+    val calendarState by resolvedCalendarRepo.state.collectAsState()
     val scope = rememberCoroutineScope()
     val iconPrinter = remember { HalftoneIconPrinter() }
 
     val activePlace = store.place ?: SettingsLogic.DEFAULT_PLACE
+    val calendarUrl = store.calendar
 
     DisposableEffect(appRepository) {
         appRepository.startWatching()
         onDispose { appRepository.stopWatching() }
     }
 
-    DisposableEffect(resolvedWeatherRepo, activePlace) {
+    DisposableEffect(resolvedWeatherRepo, resolvedCalendarRepo, activePlace, calendarUrl) {
         val unregister = resolvedWeatherRepo.registerConnectivityCallback(context) {
-            scope.launch { resolvedWeatherRepo.refreshIfNeeded(activePlace, force = true) }
+            scope.launch {
+                resolvedWeatherRepo.refreshIfNeeded(activePlace, force = true)
+                resolvedCalendarRepo.refreshIfNeeded(calendarUrl, force = true)
+            }
         }
         onDispose { unregister() }
     }
@@ -105,6 +118,14 @@ fun HalftoneApp(
         resolvedWeatherRepo.loadCached(activePlace)
         while (true) {
             resolvedWeatherRepo.refreshIfNeeded(activePlace, force = false)
+            delay(60_000L)
+        }
+    }
+
+    LaunchedEffect(calendarUrl) {
+        resolvedCalendarRepo.loadCached(calendarUrl)
+        while (true) {
+            resolvedCalendarRepo.refreshIfNeeded(calendarUrl, force = false)
             delay(60_000L)
         }
     }
@@ -179,6 +200,8 @@ fun HalftoneApp(
     val previewMins = previewPart?.let { DayPartCalculator.dayPartMiddle(it, sun = sunToday) }
     val displayHour = previewMins?.div(60) ?: now.hour
     val displayMinute = previewMins?.rem(60) ?: now.minute
+    val displayNow = if (previewPart == null) now else now.withHour(displayHour).withMinute(displayMinute)
+    val calendarLine = CalendarLogic.calendarLine(calendarState.cache?.events, displayNow, settings.h24)
 
     val resolvedThemeId = DayPartCalculator.resolveThemeId(
         choice = settings.theme,
@@ -271,7 +294,7 @@ fun HalftoneApp(
                             movingTile = null
                             true
                         }
-                        activeLayer == ActiveLayer.PLACE -> {
+                        activeLayer == ActiveLayer.PLACE || activeLayer == ActiveLayer.CALENDAR -> {
                             activeLayer = ActiveLayer.SETTINGS
                             true
                         }
@@ -300,6 +323,7 @@ fun HalftoneApp(
             weatherState = weatherState,
             sunToday = sunToday,
             sunsetText = sunsetText,
+            calendarLine = calendarLine,
             installedApps = installedApps,
             iconPrinter = iconPrinter,
             movingTile = movingTile,
@@ -381,6 +405,7 @@ fun HalftoneApp(
                 onPreviewPartChange = { previewPart = it },
                 onPreviewLateChange = { previewLate = it },
                 onOpenPlacePicker = { activeLayer = ActiveLayer.PLACE },
+                onOpenCalendarLink = { activeLayer = ActiveLayer.CALENDAR },
                 onOpenHomeSettings = {
                     if (!DeviceInfoProvider.openHomeSettings(context)) {
                         showToast("Couldn't open Home app settings")
@@ -414,6 +439,36 @@ fun HalftoneApp(
                         resolvedWeatherRepo.refreshIfNeeded(nextPlace, force = true)
                     }
                     showToast("Weather for ${picked.name}")
+                    activeLayer = ActiveLayer.SETTINGS
+                },
+                onClose = { activeLayer = ActiveLayer.SETTINGS },
+            )
+        }
+
+        if (activeLayer == ActiveLayer.CALENDAR) {
+            CalendarLinkOverlay(
+                currentUrl = store.calendar,
+                motionMode = motionMode,
+                onSave = { url ->
+                    val nextUrl = url.ifBlank { null }
+                    scope.launch {
+                        resolvedCalendarRepo.clearCache()
+                        settingsRepository.updateStore { it.copy(calendar = nextUrl) }
+                        if (nextUrl != null) {
+                            resolvedCalendarRepo.refreshIfNeeded(nextUrl, force = true)
+                        }
+                    }
+                    if (nextUrl != null) {
+                        showToast("Calendar line saved")
+                    }
+                    activeLayer = ActiveLayer.SETTINGS
+                },
+                onRemove = {
+                    scope.launch {
+                        resolvedCalendarRepo.clearCache()
+                        settingsRepository.updateStore { it.copy(calendar = null) }
+                    }
+                    showToast("Calendar line removed")
                     activeLayer = ActiveLayer.SETTINGS
                 },
                 onClose = { activeLayer = ActiveLayer.SETTINGS },

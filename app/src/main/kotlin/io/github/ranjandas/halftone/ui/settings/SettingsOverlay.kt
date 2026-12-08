@@ -86,6 +86,7 @@ fun SettingsOverlay(
     onPreviewPartChange: (DayPart?) -> Unit,
     onPreviewLateChange: (Boolean) -> Unit,
     onOpenPlacePicker: () -> Unit = {},
+    onOpenCalendarLink: () -> Unit = {},
     onOpenHomeSettings: () -> Unit,
     onOpenDeviceSettings: () -> Unit,
     onFlash: () -> Unit,
@@ -602,7 +603,33 @@ fun SettingsOverlay(
                                 }
                             }
                         },
-                        right = {},
+                        right = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Calendar line", fontSize = 26.sp, color = palette.ink)
+                                HalftoneFocusable(
+                                    onClick = onOpenCalendarLink,
+                                    cornerRadius = 999.dp,
+                                    tinted = false,
+                                    motionMode = motionMode,
+                                    modifier = Modifier.testTag("open_calendar_link"),
+                                ) {
+                                    Text(
+                                        text = if (!store.calendar.isNullOrBlank()) {
+                                            "Linked · Change"
+                                        } else {
+                                            "Add iCal link"
+                                        },
+                                        fontSize = 23.sp,
+                                        color = palette.ink,
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                    )
+                                }
+                            }
+                        },
                     )
                 }
             }
