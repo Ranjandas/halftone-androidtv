@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Install Halftone for Android TV</title>
+<meta name="description" content="How to sideload and configure Halftone on an Android TV or Google TV device.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><img src="icon.png" alt="">Halftone</a>
+  <nav aria-label="Site">
+    <a href="./">Home</a>
+    <a href="install.html" aria-current="page">Install</a>
+    <a href="guide.html">User guide</a>
+    <a href="preview/">Preview</a>
+    <a href="https://github.com/Ranjandas/halftone-androidtv">GitHub</a>
+  </nav>
+</div></header>
+<main class="band"><div class="wrap">
+<h1>Install Halftone</h1>
+<p class="lead">Download one APK and install it with ADB or straight on the TV. Halftone opens like an ordinary app first so you can try everything before switching Home launchers.</p>
+<div class="doc" style="margin-top:32px">
+<aside><nav class="toc" aria-label="On this page">
+  <a href="#before">Before you start</a>
+  <a href="#adb">Sideload with ADB</a>
+  <a href="#ontv">Sideload on the TV</a>
+  <a href="#home">Set as default Home</a>
+  <a href="#screensaver">Set screensaver</a>
+  <a href="#update">Update</a>
+  <a href="#permissions">Permissions</a>
+  <a href="#source">Build from source</a>
+  <a href="#trouble">If something goes wrong</a>
+</nav></aside>
+<article>
+<section id="before">
+  <h2>Before you start</h2>
+  <ul>
+    <li>An <strong>Android TV</strong> or <strong>Google TV</strong> device running <strong>Android 8.0 (API 26) or newer</strong> — including Google TV Streamer, Chromecast with Google TV, Nvidia Shield, Sony Bravia, TCL and Hisense Google TVs.</li>
+    <li>Devices on <strong>Android 13 (API 33) or newer</strong> automatically use Halftone's GPU-accelerated AGSL <code>RuntimeShader</code> wallpaper; older TVs use the hardware Canvas shader seamlessly.</li>
+    <li>Grab the newest APK from <a href="https://github.com/Ranjandas/halftone-androidtv/releases">GitHub Releases</a>.</li>
+  </ul>
+  <p class="note"><strong>Safe to try alongside your existing home screen.</strong> Installing the APK does not replace Google TV Home automatically. Launch Halftone from your Apps row first, set your theme and apps, and switch it to default Home only when you're ready.</p>
+</section>
+
+<section id="adb">
+  <h2>Sideload with ADB (fastest from a computer)</h2>
+  <ol class="steps">
+    <li><h3>Enable Developer options on the TV</h3>
+      <ol>
+        <li>Open Android TV <strong>Settings › System › About</strong>.</li>
+        <li>Scroll to <strong>Android TV OS build</strong> and press <span class="key">OK</span> 7 times until Developer options are unlocked.</li>
+        <li>Open <strong>Settings › System › Developer options</strong> and turn on <strong>USB debugging</strong> or <strong>Wireless debugging</strong> (on Android 11+ / Google TV).</li>
+      </ol>
+    </li>
+    <li><h3>Download the latest APK</h3>
+<pre><code>curl -LO https://github.com/Ranjandas/halftone-androidtv/releases/download/v0.4.0/Halftone-AndroidTV-v0.4.0.apk</code></pre>
+      <p class="soft">Or pick any release from <a href="https://github.com/Ranjandas/halftone-androidtv/releases">GitHub Releases</a>.</p>
+    </li>
+    <li><h3>Pair (Wireless debugging) and connect</h3>
+      <p>In <strong>Wireless debugging › Pair device with pairing code</strong>, note your TV's IP address, pairing port and 6-digit code, then pair once and connect on the main debugging port:</p>
+<pre><code>adb pair 192.168.1.50:&lt;PAIRING_PORT&gt;
+adb connect 192.168.1.50:&lt;DEBUG_PORT&gt;</code></pre>
+      <p class="soft">For legacy network ADB on older Android TVs, use port <code>5555</code>: <code>adb connect 192.168.1.50:5555</code>.</p>
+    </li>
+    <li><h3>Install and launch Halftone</h3>
+<pre><code>adb install -r Halftone-AndroidTV-*.apk
+adb shell am start -n io.github.ranjandas.halftone/.MainActivity</code></pre>
+      <p>Accept the "Allow debugging" prompt on your TV screen if asked. Open <strong>Settings</strong> from the last tile in the Apps row (or press the Menu key) to configure everything; check the <a href="guide.html">user guide</a> for details.</p>
+    </li>
+  </ol>
+</section>
+
+<section id="ontv">
+  <h2>Sideload directly on the TV (no computer)</h2>
+  <ol class="steps">
+    <li><h3>Allow installing from your file manager or Downloader</h3>
+      <p>In Android TV <strong>Settings › Apps › Security &amp; restrictions › Unknown sources</strong> (or <strong>Special app access › Install unknown apps</strong>), allow your preferred browser, USB file manager or Downloader app.</p>
+    </li>
+    <li><h3>Copy or fetch the APK</h3>
+      <p>Either copy <code>Halftone-AndroidTV-*.apk</code> onto a USB drive and plug it into the TV, or open the latest release asset URL on GitHub Releases in a TV downloader app.</p>
+    </li>
+    <li><h3>Open the APK and confirm Install</h3>
+      <p>Once installed, open <strong>Halftone</strong> from your TV's Apps grid.</p>
+    </li>
+  </ol>
+</section>
+
+<section id="home">
+  <h2>Set Halftone as your default Home launcher</h2>
+  <p>Halftone registers both <code>CATEGORY_HOME</code> and <code>CATEGORY_LEANBACK_HOME</code>, so Android TV treats it as a real system launcher.</p>
+  <ul>
+    <li><strong>Inside Halftone:</strong> open <strong>Settings › About Halftone</strong> and select <strong>Home app settings</strong>. On devices that expose Android's Default Home chooser, pick <strong>Halftone</strong> and select <strong>Always</strong>. Check the status row inside <strong>About Halftone</strong> — it shows <em>Active default launcher</em> when selected.</li>
+    <li><strong>When the Home button still opens Google TV:</strong> some Google TV firmware hides the system Home picker while Google TV Home (<code>LauncherX</code>) is enabled. Many users map the remote's Home key with a button-remapper app, or consult community Android TV launcher guides if they prefer disabling the stock home package over ADB (always reversible with <code>pm enable</code>).</li>
+  </ul>
+</section>
+
+<section id="screensaver">
+  <h2>Set Halftone as your Android TV screensaver</h2>
+  <p>Halftone ships a native Android TV <code>DreamService</code> screensaver displaying the paper background, moving clock, date, and weather.</p>
+  <ul>
+    <li><strong>From Halftone:</strong> open <strong>Settings › Screensaver › Android TV screensaver</strong> to jump to the TV's Daydream/Screensaver selector and pick <strong>Halftone</strong>.</li>
+    <li><strong>Or set via ADB:</strong></li>
+  </ul>
+<pre><code>adb shell settings put secure screensaver_components io.github.ranjandas.halftone/.dream.HalftoneDreamService</code></pre>
+</section>
+
+<section id="update">
+  <h2>Update</h2>
+  <p>Download the newest APK from <a href="https://github.com/Ranjandas/halftone-androidtv/releases">GitHub Releases</a> and install it over your existing copy (<code>adb install -r Halftone-AndroidTV-*.apk</code> or opening the APK on the TV). Your profiles, apps, weather place and preferences stay intact.</p>
+  <p class="soft">Moving settings from Halftone on a Samsung Tizen TV or between two Android TVs? Use <strong>Settings › Back up and restore</strong> with <code>halftone-settings.json</code>.</p>
+</section>
+
+<section id="permissions">
+  <h2>Permissions Halftone asks for</h2>
+  <p>Only three standard Android permissions, with zero tracking, ads or account SDKs:</p>
+  <table class="stack"><thead><tr><th>Permission</th><th>Why</th></tr></thead><tbody>
+    <tr><td><code>INTERNET</code></td><td>Downloads weather forecasts (Open-Meteo + keyless MET Norway fallback), place search, IP town detection when requested, and your optional iCal calendar link. Also powers the local Wi-Fi QR backup page when open.</td></tr>
+    <tr><td><code>ACCESS_NETWORK_STATE</code></td><td>Detects Wi-Fi/Ethernet reconnection so weather and calendar refresh automatically as soon as the TV comes back online.</td></tr>
+    <tr><td><code>QUERY_ALL_PACKAGES</code></td><td>Matches installed Android TV apps to the launcher grid, lets you pick any installed app in <strong>Add an app</strong>, and launches selected apps cleanly.</td></tr>
+  </tbody></table>
+</section>
+
+<section id="source">
+  <h2>Build from source</h2>
+  <p>Requirements: JDK 17+ (CI uses Temurin 21), Android SDK Platform 35 and Android Gradle Plugin 8.8.</p>
+<pre><code>git clone https://github.com/Ranjandas/halftone-androidtv.git
+cd halftone-androidtv
+./gradlew :halftone-core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug</code></pre>
+  <p>To build a minified release APK with your own signing keystore (or fallback debug signing locally for testing):</p>
+<pre><code>HALFTONE_ALLOW_DEBUG_SIGN=true ./gradlew :app:assembleRelease</code></pre>
+  <p class="soft">For automated GitHub Releases, configure repository secrets <code>KEYSTORE_BASE64</code>, <code>KEYSTORE_PASSWORD</code>, <code>KEY_ALIAS</code> and <code>KEY_PASSWORD</code> before pushing a <code>v*</code> tag.</p>
+</section>
+
+<section id="trouble">
+  <h2>If something goes wrong</h2>
+  <table class="stack"><thead><tr><th>What you see</th><th>What to try</th></tr></thead><tbody>
+    <tr><td><code>adb connect</code> fails with connection refused</td><td>Confirm Wireless debugging is still on (some TVs turn it off after a reboot) and that you connected using the current port shown under Developer options, not the one-time pairing port.</td></tr>
+    <tr><td>No Inputs section appears below Apps</td><td>Halftone queries Android TV's <code>TvInputManager</code> and hides the Inputs row automatically when 0 physical/passthrough inputs exist (normal on streaming sticks and boxes like Google TV Streamer).</td></tr>
+    <tr><td>Opening a file for backup shows a folder message instead of a file picker</td><td>Many Android TV firmwares omit Android's <code>DocumentsUI</code> file picker, so Halftone automatically falls back to saving/loading <code>halftone-settings.json</code> inside its app folder — or use <strong>Phone or computer (QR)</strong> to transfer from a browser on the same Wi-Fi.</td></tr>
+    <tr><td>Signature conflict when updating</td><td>If you previously installed a local debug build or switched release keys, uninstall once before installing a release signed with a different certificate (back up via <strong>Phone or computer (QR)</strong> first!).</td></tr>
+  </tbody></table>
+</section>
+</article>
+</div>
+</div></main>
+<footer class="rule"><div class="wrap">
+  <span>Halftone is MIT-licensed, open-source software. It is not made by or affiliated with Google or Android TV.</span>
+  <span><a href="https://github.com/Ranjandas/halftone-androidtv">Source on GitHub</a> · <a href="https://github.com/Ranjandas/halftone">Original Tizen project</a></span>
+</div></footer>
+<script>
+{for(const pre of document.querySelectorAll('pre')){const b=document.createElement('button');b.className='copy';b.type='button';b.textContent='Copy';
+  b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(pre.querySelector('code').textContent);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1600)});pre.appendChild(b)}}
+</script>
+</body>
+</html>

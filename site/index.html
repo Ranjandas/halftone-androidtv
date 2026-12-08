@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<title>Halftone for Android TV · a paper-calm TV launcher</title>
+<meta name="description" content="Halftone is a calm, colour e-paper style launcher built natively in Kotlin and Jetpack Compose for Android TV and Google TV.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><img src="icon.png" alt="">Halftone</a>
+  <nav aria-label="Site">
+    <a href="./" aria-current="page">Home</a>
+    <a href="install.html">Install</a>
+    <a href="guide.html">User guide</a>
+    <a href="preview/">Preview</a>
+    <a href="https://github.com/Ranjandas/halftone-androidtv">GitHub</a>
+  </nav>
+</div></header>
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Halftone</h1>
+      <p class="lead">A calm home screen for your Android TV and Google TV, printed in soft inks on paper. The time, the weather and your apps, and nothing shouting at you.</p>
+      <div class="btns">
+        <a class="btn primary" href="https://github.com/Ranjandas/halftone-androidtv/releases">Download APK</a>
+        <a class="btn" href="install.html">Install on your TV</a>
+        <a class="btn" href="preview/">Try the preview</a>
+      </div>
+    </div>
+    <div>
+      <div class="stage"><div class="halo" aria-hidden="true"><div class="blooms"><i></i><i></i><i></i></div></div>
+      <div class="tv"><iframe src="preview/" title="Halftone for Android TV interactive preview" loading="lazy"></iframe></div></div>
+      <p class="tvnote">Interactive preview of the Android TV home screen. Click inside, or use the arrow keys, Enter, <code>S</code> (controls), <code>T</code> (theme), <code>P</code> (pattern) and <code>A</code> (ambient).</p>
+    </div>
+  </div>
+</section>
+
+<section class="band rule"><div class="wrap">
+  <p class="note"><strong>Native Android TV edition.</strong> Built in Kotlin and Jetpack Compose for TV (Android 8.0 / API 26+) using GPU-accelerated AGSL shaders on Android 13+ and a hardware Canvas fallback on earlier TVs. Sideload the APK from <a href="https://github.com/Ranjandas/halftone-androidtv/releases">GitHub Releases</a> — no Google Play dependencies and no telemetry. Adapted from <a href="https://github.com/Ranjandas/halftone">Halftone for Tizen</a>.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Made for the sofa</h2>
+  <p class="lead">Everything is crisp from across the room and tuned for your TV remote's D-pad.</p>
+  <div class="grid" style="margin-top:28px">
+    <div class="card" style="--hi:var(--c1)"><div class="dot"></div><h3>GPU-printed paper wallpaper</h3><p>AGSL <code>RuntimeShader</code> (Android 13+) and hardware Canvas shaders drift ink blooms behind halftone dots, engraved lines, crosshatch, dither, stipple or ripples.</p></div>
+    <div class="card" style="--hi:var(--c2)"><div class="dot"></div><h3>Paper that follows the day</h3><p>Rosy Riso at dawn, Sea glass at midday, warm Kraft in the late afternoon and dark Night paper after sunset, keyed to real sunrise and sunset.</p></div>
+    <div class="card" style="--hi:var(--c3)"><div class="dot"></div><h3>Weather you can see</h3><p>A clear 5-day forecast powered by Open-Meteo with automatic keyless MET Norway fallback, plus a wallpaper that turns to falling rain or drifting snow.</p></div>
+    <div class="card" style="--hi:var(--c4)"><div class="dot"></div><h3>Kind to OLED screens</h3><p>Pixel shift gently orbits every 3 minutes, Ambient mode dims to a drifting clock, and a native Android TV <code>DreamService</code> screensaver ships built in.</p></div>
+    <div class="card" style="--hi:var(--c5)"><div class="dot"></div><h3>Profiles, Kids PIN &amp; QR backup</h3><p>Give everyone at home their own layout, lock grown-up profiles with a 4-digit Kids PIN, and transfer <code>halftone-settings.json</code> via file, web link or Wi-Fi QR.</p></div>
+    <div class="card" style="--hi:var(--c1)"><div class="dot"></div><h3>True Home launcher &amp; inputs</h3><p>Acts as a real Android TV <code>HOME</code> screen with zero background polling, switches connected HDMI inputs via <code>TvInputManager</code>, and hides inputs automatically on streaming sticks.</p></div>
+  </div>
+</div></section>
+
+<section class="band rule"><div class="wrap">
+  <h2>Seven paper themes</h2>
+  <p class="soft">Each theme is one paper stock, one ink and five muted process colours.</p>
+  <div class="swatches" style="margin-top:22px" id="sw"></div>
+</div></section>
+</main>
+<script>
+{const T=[['Follows the day',['#f4e8e1','#e4eae2','#dcc8a8','#25272b']],['Newsprint',['#efe9dc','#c8604e','#4f6f9a','#d6a54a']],['Sea glass',['#e4eae2','#6fa3a0','#93bfa0','#d9c487']],['Riso',['#f4e8e1','#e0708a','#f2a65a','#6b8ec7']],['Kraft',['#dcc8a8','#a4553a','#3f5f6e','#c99645']],['Moss',['#e8e6d5','#7d9566','#b9a35a','#5d7e7a']],['Night paper',['#25272b','#5d7fa3','#b07b5b','#c9a55c']]];
+ document.getElementById('sw').innerHTML=T.map(([n,c])=>`<div class="sw"><div class="ink">${c.map(x=>`<span style="background:${x}"></span>`).join('')}</div><div>${n}</div></div>`).join('')}
+</script>
+<footer class="rule"><div class="wrap">
+  <span>Halftone is MIT-licensed, open-source software. It is not made by or affiliated with Google or Android TV.</span>
+  <span><a href="https://github.com/Ranjandas/halftone-androidtv">Source on GitHub</a> · <a href="https://github.com/Ranjandas/halftone">Original Tizen project</a></span>
+</div></footer>
+<script>
+{for(const pre of document.querySelectorAll('pre')){const b=document.createElement('button');b.className='copy';b.type='button';b.textContent='Copy';
+  b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(pre.querySelector('code').textContent);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1600)});pre.appendChild(b)}}
+</script>
+</body>
+</html>
