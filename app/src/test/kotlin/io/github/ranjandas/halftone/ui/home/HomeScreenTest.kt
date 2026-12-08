@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,6 +20,7 @@ import io.github.ranjandas.halftone.core.ForecastData
 import io.github.ranjandas.halftone.core.HalftoneThemes
 import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.core.ProfileSettings
+import io.github.ranjandas.halftone.core.RecentEntry
 import io.github.ranjandas.halftone.core.SettingsLogic
 import io.github.ranjandas.halftone.core.SunTimes
 import io.github.ranjandas.halftone.core.WeatherCache
@@ -245,5 +247,60 @@ class HomeScreenTest {
         // Dawn midpoint with sunrise=6:00am, sunset=8:00pm is 6:38 AM
         composeRule.onNodeWithText("6").assertExists()
         composeRule.onNodeWithText("38").assertExists()
+    }
+
+    @Test
+    fun `renders First row for Recent, Pinned, and hides when Off`() {
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+        val now = ZonedDateTime.of(2026, 12, 8, 12, 0, 0, 0, ZoneId.of("UTC"))
+        val nowMs = now.toInstant().toEpochMilli()
+        var openedFromFirstRow: String? = null
+        var settingsState by mutableStateOf(
+            ProfileSettings(
+                order = listOf("YouTube", "Netflix", "Plex", "Spotify", "Browser"),
+                row = "recent",
+                recent = listOf(RecentEntry("YouTube", nowMs - 12 * 60_000L)),
+                pinned = listOf("Netflix"),
+            ),
+        )
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                HomeScreen(
+                    settings = settingsState,
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    placeName = "Melbourne",
+                    installedApps = emptyList(),
+                    iconPrinter = HalftoneIconPrinter(),
+                    movingTile = null,
+                    previewPart = null,
+                    previewLate = false,
+                    now = now,
+                    sessionSeconds = 0L,
+                    initialFocusToken = 0,
+                    onOpenApp = { openedFromFirstRow = it },
+                    onStartMove = {},
+                    onMoveStep = { _, _ -> },
+                    onEndMove = { _, _ -> },
+                    onOpenSettings = {},
+                    onOpenProfiles = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("first_row_heading").performScrollTo()
+        composeRule.onNodeWithText("Recent apps").assertExists()
+        composeRule.onNodeWithTag("first_row_YouTube").performScrollTo().performClick()
+        assertEquals("YouTube", openedFromFirstRow)
+        composeRule.onNodeWithText("12 min ago").assertExists()
+
+        // Switch to Pinned mode -> shows Pinned heading & Netflix poster card
+        composeRule.runOnIdle { settingsState = settingsState.copy(row = "pinned") }
+        composeRule.onNodeWithTag("first_row_heading").performScrollTo().assertTextEquals("Pinned")
+        composeRule.onNodeWithTag("first_row_Netflix").assertExists()
+
+        // Switch to Off -> First row hidden
+        composeRule.runOnIdle { settingsState = settingsState.copy(row = "off") }
+        composeRule.onNodeWithTag("first_row_heading").assertDoesNotExist()
     }
 }

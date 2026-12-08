@@ -64,6 +64,7 @@ import io.github.ranjandas.halftone.core.PatternResolver
 import io.github.ranjandas.halftone.core.PatternSize
 import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.core.ProfileSettings
+import io.github.ranjandas.halftone.core.RowMode
 import io.github.ranjandas.halftone.core.SettingsLogic
 import io.github.ranjandas.halftone.core.SunTimes
 import io.github.ranjandas.halftone.core.WallpaperPattern
@@ -98,6 +99,8 @@ fun SettingsOverlay(
     onOpenPlacePicker: () -> Unit = {},
     onOpenCalendarLink: () -> Unit = {},
     onOpenWho: () -> Unit = {},
+    onOpenPinnedApps: () -> Unit = {},
+    onOpenAddApps: () -> Unit = {},
     onRenameProfile: (ProfileInfo) -> Unit = {},
     onAddProfile: () -> Unit = {},
     onConfigurePin: () -> Unit = {},
@@ -660,7 +663,72 @@ fun SettingsOverlay(
                                 },
                             )
                         },
-                        right = {},
+                        right = {
+                            SegmentedPrefRow(
+                                label = "First row",
+                                options = RowMode.entries.map { it.id to it.label },
+                                currentValue = settings.row,
+                                testPrefix = "pref_row",
+                                motionMode = motionMode,
+                                onSelect = { valId ->
+                                    onUpdateSettings { it.copy(row = valId) }
+                                },
+                            )
+                        },
+                    )
+                    PreferencePairRow(
+                        left = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Apps on the home screen", fontSize = 26.sp, color = palette.ink)
+                                HalftoneFocusable(
+                                    onClick = onOpenAddApps,
+                                    cornerRadius = 999.dp,
+                                    tinted = false,
+                                    motionMode = motionMode,
+                                    modifier = Modifier.testTag("open_add_apps"),
+                                ) {
+                                    Text(
+                                        text = "Add an app",
+                                        fontSize = 23.sp,
+                                        color = palette.ink,
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                    )
+                                }
+                            }
+                        },
+                        right = {
+                            if (settings.row == RowMode.PINNED.id) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Pinned apps", fontSize = 26.sp, color = palette.ink)
+                                    HalftoneFocusable(
+                                        onClick = onOpenPinnedApps,
+                                        cornerRadius = 999.dp,
+                                        tinted = false,
+                                        motionMode = motionMode,
+                                        modifier = Modifier.testTag("open_pinned_apps"),
+                                    ) {
+                                        Text(
+                                            text = if (settings.pinned.isNotEmpty()) {
+                                                "${settings.pinned.size} pinned · Change"
+                                            } else {
+                                                "Choose apps"
+                                            },
+                                            fontSize = 23.sp,
+                                            color = palette.ink,
+                                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        },
                     )
                 }
             }
