@@ -69,21 +69,32 @@ fun HalftoneWallpaper(
     }
 
     val animateLoop = displayedState.motionMode != MotionMode.STILL || displayedState.fallMotion != FallMotion.NONE
-    LaunchedEffect(animateLoop, displayedState.motionMode) {
+    LaunchedEffect(animateLoop, displayedState.motionMode, displayedState.fallMotion) {
         if (!animateLoop) return@LaunchedEffect
         val startNanos = withFrameNanos { it }
-        while (true) {
-            withFrameNanos { frameNanos ->
-                elapsedSec = ((frameNanos - startNanos) / 1_000_000_000.0).toFloat()
+        if (displayedState.motionMode == MotionMode.EINK && displayedState.fallMotion == FallMotion.NONE) {
+            var lastStep = -1
+            while (true) {
+                val sec = ((System.nanoTime() - startNanos) / 1_000_000_000.0).toFloat()
+                val step = (sec / 8f).toInt()
+                if (step != lastStep) {
+                    lastStep = step
+                    elapsedSec = sec
+                }
+                delay(500L)
+            }
+        } else {
+            val minFrameDeltaNs = if (displayedState.fallMotion != FallMotion.NONE) 0L else 32_000_000L
+            var lastUpdateNanos = startNanos
+            while (true) {
+                withFrameNanos { frameNanos ->
+                    if (frameNanos - lastUpdateNanos >= minFrameDeltaNs) {
+                        lastUpdateNanos = frameNanos
+                        elapsedSec = ((frameNanos - startNanos) / 1_000_000_000.0).toFloat()
+                    }
+                }
             }
         }
-    }
-
-    val blobs = remember(elapsedSec, displayedState.motionMode) {
-        BlobAnimator.evaluateBlobs(elapsedSec, displayedState.motionMode)
-    }
-    val fallOffset = remember(elapsedSec, displayedState.fallMotion, displayedState.motionMode) {
-        BlobAnimator.evaluateFallOffset(elapsedSec, displayedState.fallMotion, displayedState.motionMode)
     }
 
     val kind = rendererOverride ?: WallpaperRendererKind.forSdk()
@@ -91,18 +102,16 @@ fun HalftoneWallpaper(
         AgslWallpaperLayer(
             state = displayedState,
             palette = palette,
-            blobs = blobs,
-            fallOffset = fallOffset,
-            inkAlpha = inkAlpha.value,
+            elapsedSecProvider = { elapsedSec },
+            inkAlphaProvider = { inkAlpha.value },
             modifier = modifier,
         )
     } else {
         CanvasWallpaperFallbackLayer(
             state = displayedState,
             palette = palette,
-            blobs = blobs,
-            fallOffset = fallOffset,
-            inkAlpha = inkAlpha.value,
+            elapsedSecProvider = { elapsedSec },
+            inkAlphaProvider = { inkAlpha.value },
             modifier = modifier,
         )
     }

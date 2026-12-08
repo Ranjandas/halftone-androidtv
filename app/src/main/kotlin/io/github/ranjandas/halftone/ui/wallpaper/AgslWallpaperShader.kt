@@ -8,13 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import io.github.ranjandas.halftone.core.WallpaperPattern
 import io.github.ranjandas.halftone.ui.theme.HalftoneColors
-import io.github.ranjandas.halftone.ui.theme.STAGE_HEIGHT
-import io.github.ranjandas.halftone.ui.theme.STAGE_WIDTH
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 private const val HALFTONE_AGSL_SRC = """
 uniform float2 uViewport;
@@ -31,7 +30,7 @@ uniform float3 uBlob4;
 uniform float3 uBlob5;
 uniform int uPattern;
 uniform float uStep;
-uniform float uRotRad;
+uniform float2 uRotCosSin;
 uniform float uFallOffset;
 uniform float uBlobOpacity;
 uniform float uFibreOpacity;
@@ -54,23 +53,11 @@ float valueNoise(float2 p) {
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-float fbmNoise(float2 p) {
-    float v = 0.0;
-    float amp = 0.5;
-    for (int i = 0; i < 3; i++) {
-        v += amp * valueNoise(p);
-        p *= 2.03;
-        amp *= 0.5;
-    }
-    return v;
-}
-
 float4 blendBlob(float4 dst, float2 uv, float3 blob, float4 col, float blobOpacity) {
     float d = length(uv - blob.xy);
     float inner = blob.z * 0.14;
     float outer = blob.z * 0.65 + 70.0;
     float radial = 1.0 - smoothstep(inner, outer, d);
-    // Soft bell shaping close to radial-gradient + 70px Gaussian blur
     float alpha = clamp(radial * radial * (3.0 - 2.0 * radial), 0.0, 1.0) * blobOpacity;
     float3 outRgb = dst.rgb * (1.0 - alpha) + col.rgb * alpha;
     return float4(outRgb, 1.0);
@@ -95,9 +82,10 @@ float evalPatternMask(float2 uv) {
     }
 
     float2 centered = uv - float2(960.0, 540.0);
-    float c = cos(-uRotRad);
-    float s = sin(-uRotRad);
-    float2 p = float2(centered.x * c - centered.y * s, centered.x * s + centered.y * c) + float2(960.0, 540.0);
+    float2 p = float2(
+        centered.x * uRotCosSin.x - centered.y * uRotCosSin.y,
+        centered.x * uRotCosSin.y + centered.y * uRotCosSin.x
+    ) + float2(960.0, 540.0);
     p.y -= uFallOffset;
 
     if (uPattern == 0) {
@@ -124,9 +112,9 @@ float evalPatternMask(float2 uv) {
         float qy = floor(mod(p.y, halfStep * 2.0) / halfStep);
         return abs(qx - qy);
     } else {
-        // STIPPLE: organic thresholded fractal grain
+        // STIPPLE: lightweight 1-octave value noise grain
         float scale = 5.6 / max(1.0, uStep);
-        float n = fbmNoise(p * scale * 0.35);
+        float n = valueNoise(p * scale * 0.35);
         return smoothstep(0.45, 0.58, n);
     }
 }
@@ -154,11 +142,13 @@ half4 main(float2 fragCoord) {
     float washAlpha = clamp(max(radialWash, bottomWash) * 0.80, 0.0, 0.80);
     float3 washed = mix(screened, uPaper.rgb, washAlpha);
 
-    // 4. Subtle paper fibre grain (#fibre multiply)
-    float grain = fbmNoise(uv * 0.22);
-    float3 fibreColor = mix(float3(0.45, 0.40, 0.34), float3(1.0), 0.45 + 0.55 * grain);
-    float3 multiplied = washed * fibreColor;
-    float3 paperWithFibre = mix(washed, multiplied, uFibreOpacity);
+    // 4. Delicate paper tooth on patterned screens only; Smooth mode is grain-free
+    float3 paperWithFibre = washed;
+    if (uPattern != 6) {
+        float grain = hash21(floor(uv * 0.85));
+        float3 fibreColor = mix(float3(0.92, 0.90, 0.87), float3(1.0), grain);
+        paperWithFibre = mix(washed, washed * fibreColor, clamp(uFibreOpacity * 0.35, 0.0, 0.35));
+    }
 
     // 5. Optional quiet-hours warm sepia + brightness(0.9) tint
     if (uWarm > 0.5) {
@@ -179,14 +169,20 @@ half4 main(float2 fragCoord) {
 fun AgslWallpaperLayer(
     state: WallpaperState,
     palette: HalftoneColors,
-    blobs: List<BlobPose>,
-    fallOffset: Float,
-    inkAlpha: Float = 1f,
+    elapsedSecProvider: () -> Float,
+    inkAlphaProvider: () -> Float = { 1f },
     modifier: Modifier = Modifier,
 ) {
     val shader = remember { RuntimeShader(HALFTONE_AGSL_SRC) }
+    val brush = remember(shader) { ShaderBrush(shader) }
 
     Canvas(modifier = modifier.fillMaxSize()) {
+        val t = elapsedSecProvider()
+        val blobs = BlobAnimator.evaluateBlobs(t, state.motionMode)
+        val fallOffset = BlobAnimator.evaluateFallOffset(t, state.fallMotion, state.motionMode)
+        val inkAlpha = inkAlphaProvider().coerceIn(0f, 1f)
+        val rotRad = -(state.rotationDeg * PI / 180.0).toFloat()
+
         shader.setFloatUniform("uViewport", size.width, size.height)
         shader.setFloatUniform("uPaper", palette.paper.red, palette.paper.green, palette.paper.blue, 1f)
         shader.setFloatUniform("uC1", palette.c1.red, palette.c1.green, palette.c1.blue, 1f)
@@ -212,14 +208,14 @@ fun AgslWallpaperLayer(
         }
         shader.setIntUniform("uPattern", patternIndex)
         shader.setFloatUniform("uStep", state.stepPx)
-        shader.setFloatUniform("uRotRad", (state.rotationDeg * PI / 180.0).toFloat())
+        shader.setFloatUniform("uRotCosSin", cos(rotRad), sin(rotRad))
         shader.setFloatUniform("uFallOffset", fallOffset)
-        shader.setFloatUniform("uBlobOpacity", palette.blobOpacity * inkAlpha.coerceIn(0f, 1f))
+        shader.setFloatUniform("uBlobOpacity", palette.blobOpacity * inkAlpha)
         shader.setFloatUniform("uFibreOpacity", palette.fibreOpacity)
         shader.setFloatUniform("uWarm", if (state.warmNightTint) 1f else 0f)
 
         drawRect(
-            brush = ShaderBrush(shader),
+            brush = brush,
             size = size,
         )
     }

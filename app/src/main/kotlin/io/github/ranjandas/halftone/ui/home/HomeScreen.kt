@@ -36,11 +36,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import android.graphics.Paint as AndroidPaint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -76,6 +78,7 @@ import io.github.ranjandas.halftone.core.WeatherStatusState
 import io.github.ranjandas.halftone.core.colorMix
 import io.github.ranjandas.halftone.data.AndroidAppEntry
 import io.github.ranjandas.halftone.data.WeatherUiState
+import io.github.ranjandas.halftone.ui.components.HalftoneDotShaderCache
 import io.github.ranjandas.halftone.ui.components.HalftoneFocusable
 import io.github.ranjandas.halftone.ui.components.HalftoneVectorIcon
 import io.github.ranjandas.halftone.ui.components.LocalHalftoneFocused
@@ -167,11 +170,11 @@ fun HomeScreen(
                     translationX = pixelShiftOffset.first.dp.toPx()
                     translationY = pixelShiftOffset.second.dp.toPx()
                 }
-                .padding(start = 104.dp, end = 104.dp, top = 64.dp, bottom = 72.dp),
+                .padding(start = 104.dp, end = 104.dp, top = 44.dp, bottom = 44.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(28.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
         // 1. Morning edition header
         if (show[HomeSection.EDITION.key] != false) {
@@ -407,11 +410,11 @@ fun HomeScreen(
         val nowMs = now.toInstant().toEpochMilli()
 
         Column(
-            modifier = Modifier.padding(top = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
+            modifier = Modifier.padding(top = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             if (rowMode != RowMode.OFF) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = if (rowMode == RowMode.PINNED) "Pinned" else "Recent apps",
                         fontSize = 30.sp,
@@ -429,7 +432,7 @@ fun HomeScreen(
                             fontSize = 26.sp,
                             color = palette.soft,
                             modifier = Modifier
-                                .padding(vertical = 24.dp)
+                                .padding(vertical = 8.dp)
                                 .testTag("first_row_empty"),
                         )
                     } else {
@@ -675,9 +678,9 @@ private fun WeatherCard(
             .clip(RoundedCornerShape(28.dp))
             .background(palette.card)
             .border(2.dp, palette.rule, RoundedCornerShape(28.dp))
-            .padding(32.dp)
+            .padding(26.dp)
             .testTag("weather_card"),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -933,17 +936,17 @@ private fun AppTileIcon(
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(10.dp)),
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(12.dp)),
                 )
             } else if (starterIconKey != null) {
-                HalftoneVectorIcon(key = starterIconKey, tint = iconTint, modifier = Modifier.size(40.dp))
+                HalftoneVectorIcon(key = starterIconKey, tint = iconTint, modifier = Modifier.size(46.dp))
             } else {
-                Box(modifier = Modifier.height(44.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.height(52.dp), contentAlignment = Alignment.Center) {
                     Text(
                         text = IconHalftone.appInitials(name),
                         fontFamily = HalftoneTypography.Literata,
-                        fontSize = 40.sp,
+                        fontSize = 42.sp,
                         color = palette.ink,
                     )
                 }
@@ -960,18 +963,16 @@ private fun AppTileIcon(
                     bitmap = bmp,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(10.dp)),
+                    modifier = Modifier.size(52.dp),
                 )
             } else if (starterIconKey != null) {
-                HalftoneVectorIcon(key = starterIconKey, tint = iconTint, modifier = Modifier.size(40.dp))
+                HalftoneVectorIcon(key = starterIconKey, tint = iconTint, modifier = Modifier.size(46.dp))
             } else {
-                Box(modifier = Modifier.height(44.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.height(52.dp), contentAlignment = Alignment.Center) {
                     Text(
                         text = IconHalftone.appInitials(name),
                         fontFamily = HalftoneTypography.Literata,
-                        fontSize = 40.sp,
+                        fontSize = 42.sp,
                         color = iconTint,
                     )
                 }
@@ -1044,6 +1045,7 @@ private fun PosterArtwork(
 ) {
     val palette = LocalHalftonePalette.current
     val bg = Color(colorMix(colorA.toArgb(), palette.paper.toArgb(), 0.30f))
+    val dotPaint = remember { AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG) }
 
     Box(
         modifier = Modifier
@@ -1115,22 +1117,13 @@ private fun PosterArtwork(
                 }
             }
 
-            // Newsprint halftone dot screen over poster shapes
-            val step = 6.dp.toPx()
-            val dotR = 1.4.dp.toPx()
-            var y = step * 0.5f
-            while (y < size.height) {
-                var x = step * 0.5f
-                while (x < size.width) {
-                    drawCircle(
-                        color = bg.copy(alpha = 0.55f),
-                        radius = dotR,
-                        center = Offset(x, y),
-                    )
-                    x += step
-                }
-                y += step
-            }
+            // Newsprint halftone dot screen over poster shapes (cached BitmapShader)
+            dotPaint.shader = HalftoneDotShaderCache.dotMatrixShader(
+                stepPx = 6.dp.toPx(),
+                dotRadiusPx = 1.4.dp.toPx(),
+                colorArgb = bg.copy(alpha = 0.55f).toArgb(),
+            )
+            drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, dotPaint)
         }
 
         Box(

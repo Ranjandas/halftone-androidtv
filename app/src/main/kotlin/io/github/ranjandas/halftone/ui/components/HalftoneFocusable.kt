@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import android.graphics.Paint as AndroidPaint
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -139,6 +141,7 @@ fun HalftoneFocusable(
     }
 
     val interactionSource = remember { MutableInteractionSource() }
+    val dotPaint = remember { AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG) }
 
     Box(
         modifier = modifier
@@ -196,21 +199,16 @@ fun HalftoneFocusable(
                     cornerRadius = CornerRadius(rPx, rPx),
                 )
 
-                // Halftone dot matrix inside focused control (6dp grid, r = 1.1dp)
+                // Halftone dot matrix inside focused control (cached 1-cell repeating BitmapShader)
                 if (focused) {
                     val clip = Path().apply { addRoundRect(baseRoundRect) }
                     clipPath(clip, ClipOp.Intersect) {
-                        val step = 6.dp.toPx()
-                        val dotRadius = 1.15.dp.toPx()
-                        var y = step * 0.5f
-                        while (y < size.height) {
-                            var x = step * 0.5f
-                            while (x < size.width) {
-                                drawCircle(color = dotColor, radius = dotRadius, center = Offset(x, y))
-                                x += step
-                            }
-                            y += step
-                        }
+                        dotPaint.shader = HalftoneDotShaderCache.dotMatrixShader(
+                            stepPx = 6.dp.toPx(),
+                            dotRadiusPx = 1.15.dp.toPx(),
+                            colorArgb = dotColor.toArgb(),
+                        )
+                        drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, dotPaint)
                     }
                 }
 

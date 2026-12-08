@@ -78,7 +78,7 @@ object HalftoneIcons {
 
     val Star: ImageVector by lazy {
         buildIcon("star") {
-            strokePath("M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z")
+            strokePath("M12 3 l2.8 5.7 6.2 0.9 -4.5 4.4 1 6.2 L12 17.3 6.5 20.2 l1 -6.2 L3 9.6 l6.2 -0.9 z")
         }
     }
 
@@ -118,9 +118,14 @@ object HalftoneIcons {
         buildIcon("gear") {
             strokePath(circlePath(12f, 12f, 3f))
             strokePath(
-                "M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 " +
-                    "1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 " +
-                    "1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z",
+                "M19.4 15 a1.7 1.7 0 0 0 0.3 1.8 l0.1 0.1 a2 2 0 1 1 -2.8 2.8 l-0.1 -0.1 a1.7 1.7 0 0 0 -1.8 -0.3 " +
+                    "a1.7 1.7 0 0 0 -1 1.5 V21 a2 2 0 1 1 -4 0 v-0.1 a1.7 1.7 0 0 0 -1.1 -1.5 a1.7 1.7 0 0 0 -1.8 0.3 " +
+                    "l-0.1 0.1 a2 2 0 1 1 -2.8 -2.8 l0.1 -0.1 a1.7 1.7 0 0 0 0.3 -1.8 a1.7 1.7 0 0 0 -1.5 -1 H3 " +
+                    "a2 2 0 1 1 0 -4 h0.1 a1.7 1.7 0 0 0 1.5 -1.1 a1.7 1.7 0 0 0 -0.3 -1.8 l-0.1 -0.1 " +
+                    "a2 2 0 1 1 2.8 -2.8 l0.1 0.1 a1.7 1.7 0 0 0 1.8 0.3 H9 a1.7 1.7 0 0 0 1 -1.5 V3 " +
+                    "a2 2 0 1 1 4 0 v0.1 a1.7 1.7 0 0 0 1 1.5 a1.7 1.7 0 0 0 1.8 -0.3 l0.1 -0.1 " +
+                    "a2 2 0 1 1 2.8 2.8 l-0.1 0.1 a1.7 1.7 0 0 0 -0.3 1.8 V9 a1.7 1.7 0 0 0 1.5 1 H21 " +
+                    "a2 2 0 1 1 0 4 h-0.1 a1.7 1.7 0 0 0 -1.5 1 z",
             )
         }
     }
@@ -141,48 +146,48 @@ object HalftoneIcons {
 
     val Cloud: ImageVector by lazy {
         buildIcon("cloud") {
-            strokePath("M7 18a4.5 4.5 0 01-.6-9A6 6 0 0118 9.5 4.3 4.3 0 0117.5 18z")
+            strokePath("M7 18 a4.5 4.5 0 0 1 -0.6 -9 A6 6 0 0 1 18 9.5 A4.3 4.3 0 0 1 17.5 18 z")
         }
     }
 
     val Pc: ImageVector by lazy {
         buildIcon("pc") {
-            strokePath("M8 4.5a3.5 3.5 0 014.9 3.1M5.5 3l.8 1M3 7.5h1")
-            strokePath("M8 20a4 4 0 01-.4-8 5.2 5.2 0 0110 .6 3.7 3.7 0 01-.6 7.4z")
+            strokePath("M8 4.5 a3.5 3.5 0 0 1 4.9 3.1 M5.5 3 l0.8 1 M3 7.5 h1")
+            strokePath("M8 20 a4 4 0 0 1 -0.4 -8 a5.2 5.2 0 0 1 10 0.6 a3.7 3.7 0 0 1 -0.6 7.4 z")
         }
     }
 
     val Rain: ImageVector by lazy {
         buildIcon("rain") {
-            strokePath("M7 15a4.5 4.5 0 01-.6-9A6 6 0 0118 6.5 4.3 4.3 0 0117.5 15z")
-            strokePath("M8 18l-1 3M12 18l-1 3M16 18l-1 3")
+            strokePath("M7 15 a4.5 4.5 0 0 1 -0.6 -9 A6 6 0 0 1 18 6.5 A4.3 4.3 0 0 1 17.5 15 z")
+            strokePath("M8 18 l-1 3 M12 18 l-1 3 M16 18 l-1 3")
         }
     }
 
     val Fog: ImageVector by lazy {
         buildIcon("fog") {
-            strokePath("M7 13a4.5 4.5 0 01-.6-9A6 6 0 0118 4.5 4.3 4.3 0 0117.5 13z")
-            strokePath("M4 17h16M6 20.5h12")
+            strokePath("M7 13 a4.5 4.5 0 0 1 -0.6 -9 A6 6 0 0 1 18 4.5 A4.3 4.3 0 0 1 17.5 13 z")
+            strokePath("M4 17 h16 M6 20.5 h12")
         }
     }
 
     val Snow: ImageVector by lazy {
         buildIcon("snow") {
-            strokePath("M7 15a4.5 4.5 0 01-.6-9A6 6 0 0118 6.5 4.3 4.3 0 0117.5 15z")
-            strokePath("M8 18.5h.01M12 20.5h.01M16 18.5h.01M10 22h.01M14 22h.01", width = 2.6f)
+            strokePath("M7 15 a4.5 4.5 0 0 1 -0.6 -9 A6 6 0 0 1 18 6.5 A4.3 4.3 0 0 1 17.5 15 z")
+            strokePath("M8 18.5 h0.01 M12 20.5 h0.01 M16 18.5 h0.01 M10 22 h0.01 M14 22 h0.01", width = 2.6f)
         }
     }
 
     val Storm: ImageVector by lazy {
         buildIcon("storm") {
-            strokePath("M7 15a4.5 4.5 0 01-.6-9A6 6 0 0118 6.5 4.3 4.3 0 0117.5 15z")
-            strokePath("M12.5 15l-2.5 4h4l-2.5 4")
+            strokePath("M7 15 a4.5 4.5 0 0 1 -0.6 -9 A6 6 0 0 1 18 6.5 A4.3 4.3 0 0 1 17.5 15 z")
+            strokePath("M12.5 15 l-2.5 4 h4 l-2.5 4")
         }
     }
 
     val Pin: ImageVector by lazy {
         buildIcon("pin") {
-            strokePath("M12 21s-6.5-6.1-6.5-11.2a6.5 6.5 0 0113 0C18.5 14.9 12 21 12 21z")
+            strokePath("M12 21 s-6.5 -6.1 -6.5 -11.2 a6.5 6.5 0 0 1 13 0 C18.5 14.9 12 21 12 21 z")
             strokePath(circlePath(12f, 9.8f, 2.3f))
         }
     }
