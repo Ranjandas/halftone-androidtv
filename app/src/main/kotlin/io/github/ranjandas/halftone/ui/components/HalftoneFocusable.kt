@@ -51,6 +51,7 @@ import androidx.compose.ui.zIndex
 import io.github.ranjandas.halftone.core.MotionMode
 import io.github.ranjandas.halftone.core.colorMix
 import io.github.ranjandas.halftone.core.withAlpha
+import io.github.ranjandas.halftone.ui.theme.HalftoneColors
 import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -69,11 +70,64 @@ fun rememberTileIconColor(accentColor: Color, focused: Boolean = LocalHalftoneFo
     return Color(colorMix(accentColor.toArgb(), palette.ink.toArgb(), 0.80f))
 }
 
+internal const val FOCUSED_FILL_MIX = 0.38f
+internal const val SELECTED_FILL_MIX = 0.34f
+internal const val FOCUSED_DOT_STEP_DP = 9f
+internal const val FOCUSED_DOT_RADIUS_DP = 0.9f
+internal const val FOCUSED_DOT_ALPHA_LIGHT = 0.20f
+internal const val FOCUSED_DOT_ALPHA_DARK = 0.30f
+
+internal data class FocusableStyle(
+    val baseFill: Color,
+    val dotColor: Color,
+    val contentColor: Color,
+)
+
+internal fun resolveFocusableStyle(
+    palette: HalftoneColors,
+    accentColor: Color,
+    focused: Boolean,
+    selected: Boolean,
+    tinted: Boolean,
+    fillOverride: Color?,
+    contentColorOverride: Color?,
+): FocusableStyle {
+    val hiArgb = accentColor.toArgb()
+    val paperArgb = palette.paper.toArgb()
+    val inkArgb = palette.ink.toArgb()
+    val cardArgb = palette.card.toArgb()
+
+    val baseFill = when {
+        focused -> Color(colorMix(hiArgb, paperArgb, FOCUSED_FILL_MIX))
+        fillOverride != null -> fillOverride
+        selected -> Color(colorMix(palette.accent.toArgb(), paperArgb, SELECTED_FILL_MIX))
+        tinted -> Color(colorMix(hiArgb, cardArgb, 0.13f))
+        else -> palette.card
+    }
+    val dotBaseArgb = if (palette.isDark) {
+        colorMix(hiArgb, paperArgb, 0.45f)
+    } else {
+        colorMix(hiArgb, inkArgb, 0.85f)
+    }
+    val dotAlpha = if (palette.isDark) FOCUSED_DOT_ALPHA_DARK else FOCUSED_DOT_ALPHA_LIGHT
+    val dotColor = Color(withAlpha(dotBaseArgb, dotAlpha))
+    val contentColor = when {
+        focused -> palette.ink
+        contentColorOverride != null -> contentColorOverride
+        else -> palette.ink
+    }
+    return FocusableStyle(
+        baseFill = baseFill,
+        dotColor = dotColor,
+        contentColor = contentColor,
+    )
+}
+
 /**
  * Coloured e-ink TV focusable container matching `.f`, `.tint`, `.f:focus`, and `.moving` in `launcher.css`:
  * - Resting: faint tint (`colorMix(hi 13%, card)` when [tinted], else `card`) + `2.dp` `rule` border.
- * - Focused: `1.05x` scale, `colorMix(hi 62%, paper)` fill + `6.dp` radial halftone dot matrix in
- *   `colorMix(hi 85%, ink)`, `2.dp` `ink` border, `4.dp` `paper` halo + `3.dp` outer ring + `10.dp` coloured drop lip.
+ * - Focused: `1.05x` scale, `colorMix(hi 38%, paper)` fill + subtle `9.dp` translucent radial halftone dot matrix,
+ *   `2.dp` `ink` border, `4.dp` `paper` halo + `3.dp` outer ring + `10.dp` coloured drop lip.
  * - Supports D-pad OK tap, 550ms long-press OK, pointer clicks, and optional [onKeyEvent] interception.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -120,25 +174,23 @@ fun HalftoneFocusable(
     val liftDp by animateFloatAsState(targetLiftDp, animSpec, label = "moveLift")
 
     val hiArgb = accentColor.toArgb()
-    val paperArgb = palette.paper.toArgb()
     val inkArgb = palette.ink.toArgb()
-    val cardArgb = palette.card.toArgb()
 
-    val baseFill = fillOverride ?: when {
-        focused -> Color(colorMix(hiArgb, paperArgb, 0.62f))
-        selected -> Color(colorMix(palette.accent.toArgb(), paperArgb, 0.55f))
-        tinted -> Color(colorMix(hiArgb, cardArgb, 0.13f))
-        else -> palette.card
-    }
-    val dotColor = Color(colorMix(hiArgb, inkArgb, 0.85f))
+    val style = resolveFocusableStyle(
+        palette = palette,
+        accentColor = accentColor,
+        focused = focused,
+        selected = selected,
+        tinted = tinted,
+        fillOverride = fillOverride,
+        contentColorOverride = contentColorOverride,
+    )
+    val baseFill = style.baseFill
+    val dotColor = style.dotColor
     val outerRingColor = Color(colorMix(hiArgb, inkArgb, 0.70f))
     val dropLipColor = Color(withAlpha(hiArgb, 0.45f))
     val restingBorderColor = if (selected) palette.ink else palette.rule
-    val activeContentColor = when {
-        focused -> palette.ink
-        contentColorOverride != null -> contentColorOverride
-        else -> palette.ink
-    }
+    val activeContentColor = style.contentColor
 
     val interactionSource = remember { MutableInteractionSource() }
     val dotPaint = remember { AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG) }
@@ -204,8 +256,8 @@ fun HalftoneFocusable(
                     val clip = Path().apply { addRoundRect(baseRoundRect) }
                     clipPath(clip, ClipOp.Intersect) {
                         dotPaint.shader = HalftoneDotShaderCache.dotMatrixShader(
-                            stepPx = 6.dp.toPx(),
-                            dotRadiusPx = 1.15.dp.toPx(),
+                            stepPx = FOCUSED_DOT_STEP_DP.dp.toPx(),
+                            dotRadiusPx = FOCUSED_DOT_RADIUS_DP.dp.toPx(),
                             colorArgb = dotColor.toArgb(),
                         )
                         drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, dotPaint)

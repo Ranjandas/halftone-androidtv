@@ -1552,7 +1552,7 @@ private fun HalftoneTogglePill(
 ) {
     val palette = LocalHalftonePalette.current
     val trackBg = if (checked) {
-        Color(colorMix(palette.accent.toArgb(), palette.paper.toArgb(), 0.55f))
+        Color(colorMix(palette.accent.toArgb(), palette.paper.toArgb(), 0.42f))
     } else {
         Color.Transparent
     }
