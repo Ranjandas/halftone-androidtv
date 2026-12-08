@@ -1,6 +1,8 @@
 package io.github.ranjandas.halftone.ui.wallpaper
 
 import android.os.Build
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,7 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -20,18 +25,51 @@ import kotlinx.coroutines.delay
 /**
  * Full-bleed paper + halftone ink wallpaper.
  * Uses AGSL RuntimeShader on Android 13+ (API 33+) and Hardware Canvas on Android 8–12 (API 26–32).
+ * Supports gentle 900ms out-and-in ink crossfade when weather conditions turn.
  */
 @Composable
 fun HalftoneWallpaper(
     state: WallpaperState,
     modifier: Modifier = Modifier,
+    weatherFadeNonce: Int = 0,
     rendererOverride: WallpaperRendererKind? = null,
 ) {
     val palette = LocalHalftonePalette.current
     var elapsedSec by remember { mutableFloatStateOf(0f) }
+    val latestState by rememberUpdatedState(state)
+    var lastHandledNonce by remember { mutableIntStateOf(weatherFadeNonce) }
+    var isCrossfading by remember { mutableStateOf(false) }
+    var displayedState by remember { mutableStateOf(state) }
+    val inkAlpha = remember { Animatable(1f) }
 
-    val animateLoop = state.motionMode != MotionMode.STILL || state.fallMotion != FallMotion.NONE
-    LaunchedEffect(animateLoop, state.motionMode) {
+    LaunchedEffect(weatherFadeNonce) {
+        if (weatherFadeNonce != lastHandledNonce && weatherFadeNonce > 0 && latestState.motionMode != MotionMode.STILL) {
+            isCrossfading = true
+            lastHandledNonce = weatherFadeNonce
+            try {
+                inkAlpha.animateTo(0f, animationSpec = tween(durationMillis = 900))
+                displayedState = latestState
+                inkAlpha.animateTo(1f, animationSpec = tween(durationMillis = 900))
+            } finally {
+                displayedState = latestState
+                isCrossfading = false
+            }
+        } else {
+            lastHandledNonce = weatherFadeNonce
+            displayedState = latestState
+            inkAlpha.snapTo(1f)
+            isCrossfading = false
+        }
+    }
+
+    LaunchedEffect(state) {
+        if (!isCrossfading && weatherFadeNonce == lastHandledNonce) {
+            displayedState = state
+        }
+    }
+
+    val animateLoop = displayedState.motionMode != MotionMode.STILL || displayedState.fallMotion != FallMotion.NONE
+    LaunchedEffect(animateLoop, displayedState.motionMode) {
         if (!animateLoop) return@LaunchedEffect
         val startNanos = withFrameNanos { it }
         while (true) {
@@ -41,28 +79,30 @@ fun HalftoneWallpaper(
         }
     }
 
-    val blobs = remember(elapsedSec, state.motionMode) {
-        BlobAnimator.evaluateBlobs(elapsedSec, state.motionMode)
+    val blobs = remember(elapsedSec, displayedState.motionMode) {
+        BlobAnimator.evaluateBlobs(elapsedSec, displayedState.motionMode)
     }
-    val fallOffset = remember(elapsedSec, state.fallMotion, state.motionMode) {
-        BlobAnimator.evaluateFallOffset(elapsedSec, state.fallMotion, state.motionMode)
+    val fallOffset = remember(elapsedSec, displayedState.fallMotion, displayedState.motionMode) {
+        BlobAnimator.evaluateFallOffset(elapsedSec, displayedState.fallMotion, displayedState.motionMode)
     }
 
     val kind = rendererOverride ?: WallpaperRendererKind.forSdk()
     if (kind == WallpaperRendererKind.AGSL_SHADER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         AgslWallpaperLayer(
-            state = state,
+            state = displayedState,
             palette = palette,
             blobs = blobs,
             fallOffset = fallOffset,
+            inkAlpha = inkAlpha.value,
             modifier = modifier,
         )
     } else {
         CanvasWallpaperFallbackLayer(
-            state = state,
+            state = displayedState,
             palette = palette,
             blobs = blobs,
             fallOffset = fallOffset,
+            inkAlpha = inkAlpha.value,
             modifier = modifier,
         )
     }

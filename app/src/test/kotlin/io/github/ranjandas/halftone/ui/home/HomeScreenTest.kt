@@ -14,11 +14,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import io.github.ranjandas.halftone.core.DailyForecast
+import io.github.ranjandas.halftone.core.DayPart
 import io.github.ranjandas.halftone.core.ForecastData
 import io.github.ranjandas.halftone.core.HalftoneThemes
 import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.core.ProfileSettings
 import io.github.ranjandas.halftone.core.SettingsLogic
+import io.github.ranjandas.halftone.core.SunTimes
 import io.github.ranjandas.halftone.core.WeatherCache
 import io.github.ranjandas.halftone.data.WeatherUiState
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
@@ -201,5 +203,47 @@ class HomeScreenTest {
         composeRule.onNodeWithText("Humidity 57%").assertExists()
         composeRule.onNodeWithText("Wind 14 km/h").assertExists()
         composeRule.onNodeWithText("Weather data by Open-Meteo.com").assertExists()
+    }
+
+    @Test
+    fun `renders Morning edition sunset and calendar line and uses sunToday for preview`() {
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+        val now = ZonedDateTime.of(2026, 12, 8, 12, 0, 0, 0, ZoneId.of("UTC"))
+        val sun = SunTimes(riseMinutes = 360, setMinutes = 1200)
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                HomeScreen(
+                    settings = ProfileSettings(order = listOf("YouTube")),
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    placeName = "Melbourne",
+                    sunToday = sun,
+                    sunsetText = "8:26 pm",
+                    calendarLine = "6:30 pm · Dinner",
+                    installedApps = emptyList(),
+                    iconPrinter = HalftoneIconPrinter(),
+                    movingTile = null,
+                    previewPart = DayPart.DAWN,
+                    previewLate = false,
+                    now = now,
+                    sessionSeconds = 0L,
+                    initialFocusToken = 0,
+                    onOpenApp = {},
+                    onStartMove = {},
+                    onMoveStep = { _, _ -> },
+                    onEndMove = { _, _ -> },
+                    onOpenSettings = {},
+                    onOpenProfiles = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("edition_calendar").assertExists()
+        composeRule.onNodeWithText("6:30 pm · Dinner").assertExists()
+        composeRule.onNodeWithTag("edition_sunset").assertExists()
+        composeRule.onNodeWithText("Sunset 8:26 pm").assertExists()
+        // Dawn midpoint with sunrise=6:00am, sunset=8:00pm is 6:38 AM
+        composeRule.onNodeWithText("6").assertExists()
+        composeRule.onNodeWithText("38").assertExists()
     }
 }

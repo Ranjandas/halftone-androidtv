@@ -37,6 +37,7 @@ fun CanvasWallpaperFallbackLayer(
     palette: HalftoneColors,
     blobs: List<BlobPose>,
     fallOffset: Float,
+    inkAlpha: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
     val paperArgb = palette.paper.toArgb()
@@ -101,12 +102,13 @@ fun CanvasWallpaperFallbackLayer(
         nc.drawColor(paperArgb)
 
         // 2. Five soft ink blooms
+        val effectiveBlobOpacity = palette.blobOpacity * inkAlpha.coerceIn(0f, 1f)
         for (i in blobs.indices) {
             val b = blobs[i]
             val c = blobColors[i]
             val reach = b.radius * 0.65f + 70f
-            val cFull = withAlpha(c, palette.blobOpacity)
-            val cMid = withAlpha(c, palette.blobOpacity * 0.45f)
+            val cFull = withAlpha(c, effectiveBlobOpacity)
+            val cMid = withAlpha(c, effectiveBlobOpacity * 0.45f)
             val cZero = withAlpha(c, 0f)
             blobPaint.shader = RadialGradient(
                 b.centerX,

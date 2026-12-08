@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import io.github.ranjandas.halftone.core.ClockAndEdition
 import io.github.ranjandas.halftone.core.DayPart
 import io.github.ranjandas.halftone.core.DayPartCalculator
+import io.github.ranjandas.halftone.core.ForecastData
 import io.github.ranjandas.halftone.core.HalftoneStore
 import io.github.ranjandas.halftone.core.HalftoneTheme
 import io.github.ranjandas.halftone.core.HalftoneThemes
@@ -57,6 +58,7 @@ import io.github.ranjandas.halftone.core.PatternSize
 import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.core.ProfileSettings
 import io.github.ranjandas.halftone.core.SettingsLogic
+import io.github.ranjandas.halftone.core.SunTimes
 import io.github.ranjandas.halftone.core.WallpaperPattern
 import io.github.ranjandas.halftone.core.colorMix
 import io.github.ranjandas.halftone.core.withAlpha
@@ -75,6 +77,8 @@ fun SettingsOverlay(
     profile: ProfileInfo,
     settings: ProfileSettings,
     aboutInfo: AppAboutInfo,
+    sunToday: SunTimes? = null,
+    liveForecast: ForecastData? = null,
     previewPart: DayPart?,
     previewLate: Boolean,
     onUpdateSettings: ((ProfileSettings) -> ProfileSettings) -> Unit,
@@ -257,13 +261,18 @@ fun SettingsOverlay(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Follows the day", fontSize = 28.sp, color = palette.soft)
                     Text(
-                        text = "Fixed times until live weather loads in Milestone 2 (default location: $placeName)",
+                        text = if (sunToday != null) {
+                            "Times follow sunrise and sunset in $placeName"
+                        } else {
+                            "Fixed times until the weather loads"
+                        },
                         fontSize = 22.sp,
                         color = palette.soft,
+                        modifier = Modifier.testTag("daypart_note"),
                     )
                 }
 
-                val bounds = DayPartCalculator.dayPartBounds(null)
+                val bounds = DayPartCalculator.dayPartBounds(sunToday)
                 val rows = DayPart.entries.chunked(2)
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     rows.forEach { pair ->
@@ -333,9 +342,9 @@ fun SettingsOverlay(
                         val isSelected = settings.pattern == pat.id
                         val resolved = PatternResolver.resolvePattern(
                             choice = pat,
-                            weatherIcon = "sun",
+                            weatherIcon = liveForecast?.i ?: "pc",
                             baseRotationDeg = pat.defaultRotationDeg,
-                            isDay = true,
+                            isDay = liveForecast?.isDay ?: true,
                         )
                         HalftoneFocusable(
                             onClick = {
