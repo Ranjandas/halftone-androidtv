@@ -28,6 +28,68 @@ jobs:
           grep -qE '^VERSION_NAME=[0-9]+\.[0-9]+\.[0-9]+$' version.properties
           grep -qE '^VERSION_CODE=[0-9]+$' version.properties
 
+      - name: Validate website assets and links
+        run: |
+          python3 - <<'PY'
+          import html.parser, pathlib, urllib.parse, sys
+
+          site = pathlib.Path("site").resolve()
+          required = [
+              "index.html",
+              "install.html",
+              "guide.html",
+              "site.css",
+              "icon.png",
+              "preview/index.html",
+          ]
+          missing = [r for r in required if not (site / r).is_file()]
+          if missing:
+              sys.exit(f"Missing required site files: {missing}")
+
+          class LinkParser(html.parser.HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.links = []
+                  self.ids = set()
+              def handle_starttag(self, tag, attrs):
+                  d = dict(attrs)
+                  if "id" in d:
+                      self.ids.add(d["id"])
+                  for attr in ("href", "src"):
+                      if attr in d:
+                          self.links.append(d[attr])
+
+          pages = {}
+          for p in sorted(site.rglob("*.html")):
+              parser = LinkParser()
+              parser.feed(p.read_text(encoding="utf-8"))
+              pages[p.resolve()] = parser
+
+          errors = []
+          for p, parser in pages.items():
+              for raw in parser.links:
+                  if raw.startswith(("http://", "https://", "mailto:", "data:")):
+                      continue
+                  parsed = urllib.parse.urlsplit(raw)
+                  rel_path = parsed.path
+                  if not rel_path:
+                      target = p
+                  elif rel_path.endswith("/"):
+                      target = (p.parent / rel_path / "index.html").resolve()
+                  else:
+                      target = (p.parent / rel_path).resolve()
+                      if target.is_dir():
+                          target = (target / "index.html").resolve()
+                  if not target.is_relative_to(site) or not target.is_file():
+                      errors.append(f"{p.relative_to(site)}: broken link {raw} -> {target}")
+                  elif parsed.fragment and target in pages and parsed.fragment not in pages[target].ids:
+                      errors.append(f"{p.relative_to(site)}: missing #{parsed.fragment} in {target.relative_to(site)}")
+
+          if errors:
+              sys.exit("\n".join(errors))
+          print(f"Validated {len(pages)} HTML files in site/ cleanly.")
+          PY
+
       - name: Run unit tests, Android lint, and debug APK build
         run: ./gradlew --no-daemon :halftone-core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 
