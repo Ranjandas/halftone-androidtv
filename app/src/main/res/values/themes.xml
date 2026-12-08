@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Halftone" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/halftone_paper</item>
+        <item name="android:colorBackground">@color/halftone_paper</item>
+    </style>
+    <color name="halftone_paper">#FFEFE9DC</color>
+</resources>
