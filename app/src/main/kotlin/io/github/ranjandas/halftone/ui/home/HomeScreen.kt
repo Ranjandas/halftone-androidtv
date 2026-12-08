@@ -1,5 +1,6 @@
 package io.github.ranjandas.halftone.ui.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,7 +37,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -63,6 +66,7 @@ import io.github.ranjandas.halftone.core.IconStyle
 import io.github.ranjandas.halftone.core.MotionMode
 import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.core.ProfileSettings
+import io.github.ranjandas.halftone.core.RowMode
 import io.github.ranjandas.halftone.core.SettingsLogic
 import io.github.ranjandas.halftone.core.SunTimes
 import io.github.ranjandas.halftone.core.WeatherModel
@@ -387,11 +391,97 @@ fun HomeScreen(
         }
         }
 
-        // 3. Bottom rows: Apps + clean Android TV remote hints
+        // 3. Bottom rows: First row (Recent / Pinned) + Apps + clean Android TV remote hints
+        val rowMode = RowMode.byId(settings.row)
+        val firstRowApps = remember(settings) { SettingsLogic.rowApps(settings) }
+        val firstRowHasFocusTarget = rowMode != RowMode.OFF && firstRowApps.isNotEmpty()
+        val nowMs = now.toInstant().toEpochMilli()
+
         Column(
             modifier = Modifier.padding(top = 28.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
+            if (rowMode != RowMode.OFF) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(
+                        text = if (rowMode == RowMode.PINNED) "Pinned" else "Recent apps",
+                        fontSize = 30.sp,
+                        color = palette.soft,
+                        modifier = Modifier.testTag("first_row_heading"),
+                    )
+
+                    if (firstRowApps.isEmpty()) {
+                        Text(
+                            text = if (rowMode == RowMode.PINNED) {
+                                "Pin apps in Settings › First row."
+                            } else {
+                                "Apps you open from Halftone show up here."
+                            },
+                            fontSize = 26.sp,
+                            color = palette.soft,
+                            modifier = Modifier
+                                .padding(vertical = 24.dp)
+                                .testTag("first_row_empty"),
+                        )
+                    } else {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                            contentPadding = PaddingValues(10.dp),
+                        ) {
+                            itemsIndexed(firstRowApps, key = { _, item -> item.name }) { idx, entry ->
+                                val starterIdx = IconHalftone.STARTER_NAMES.indexOf(entry.name)
+                                val baseIdx = (if (starterIdx >= 0) starterIdx else 0) + idx
+                                val colorA = palette.processColor(baseIdx)
+                                val colorB = palette.processColor(baseIdx + 2)
+                                val colorK = palette.processColor(baseIdx + 3)
+                                val hiColor = palette.processColor(baseIdx + 1)
+
+                                HalftoneFocusable(
+                                    onClick = { onOpenApp(entry.name) },
+                                    accentColor = hiColor,
+                                    cornerRadius = 20.dp,
+                                    tinted = true,
+                                    motionMode = motionMode,
+                                    modifier = Modifier
+                                        .width(340.dp)
+                                        .then(
+                                            if (firstRowHasFocusTarget && idx == 0) {
+                                                Modifier.focusRequester(firstFocusRequester)
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                        .testTag("first_row_${entry.name}"),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        PosterArtwork(
+                                            name = entry.name,
+                                            variant = baseIdx % 4,
+                                            colorA = colorA,
+                                            colorB = colorB,
+                                            colorK = colorK,
+                                        )
+                                        Text(
+                                            text = if (entry.t > 0L) {
+                                                SettingsLogic.agoText(entry.t, nowMs)
+                                            } else {
+                                                "Pinned"
+                                            },
+                                            fontSize = 22.sp,
+                                            color = palette.soft,
+                                            modifier = Modifier.padding(horizontal = 4.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             if (show[HomeSection.APPS.key] != false) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(
@@ -427,7 +517,13 @@ fun HomeScreen(
                                 isMoving = movingTile == name,
                                 motionMode = motionMode,
                                 modifier = Modifier
-                                    .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
+                                    .then(
+                                        if (!firstRowHasFocusTarget && index == 0) {
+                                            Modifier.focusRequester(firstFocusRequester)
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
                                     .testTag("app_tile_$name"),
                                 onOpen = { onOpenApp(name) },
                                 onStartMove = { onStartMove(name) },
@@ -445,7 +541,13 @@ fun HomeScreen(
                                 motionMode = motionMode,
                                 modifier = Modifier
                                     .size(width = 150.dp, height = 124.dp)
-                                    .then(if (visibleApps.isEmpty()) Modifier.focusRequester(firstFocusRequester) else Modifier)
+                                    .then(
+                                        if (!firstRowHasFocusTarget && visibleApps.isEmpty()) {
+                                            Modifier.focusRequester(firstFocusRequester)
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
                                     .testTag("settings_tile"),
                             ) {
                                 Column(
@@ -867,4 +969,124 @@ private fun Modifier.drawBottomRule(color: Color): Modifier = drawBehind {
         end = Offset(size.width, size.height - stroke / 2f),
         strokeWidth = stroke,
     )
+}
+
+@Composable
+private fun PosterArtwork(
+    name: String,
+    variant: Int,
+    colorA: Color,
+    colorB: Color,
+    colorK: Color,
+) {
+    val palette = LocalHalftonePalette.current
+    val bg = Color(colorMix(colorA.toArgb(), palette.paper.toArgb(), 0.30f))
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(150.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            when (variant % 4) {
+                0 -> {
+                    // Circle top-right + bottom ink band
+                    drawCircle(
+                        color = colorB,
+                        radius = 85.dp.toPx(),
+                        center = Offset(size.width - 44.dp.toPx() - 85.dp.toPx(), 18.dp.toPx() + 85.dp.toPx()),
+                    )
+                    drawRect(
+                        color = colorK,
+                        topLeft = Offset(0f, size.height - 78.dp.toPx()),
+                        size = Size(size.width, 78.dp.toPx()),
+                    )
+                }
+                1 -> {
+                    // Two diagonal -18 deg stripes
+                    rotate(degrees = -18f, pivot = Offset(size.width * 0.5f, size.height * 0.5f)) {
+                        drawRect(
+                            color = colorB,
+                            topLeft = Offset(-60.dp.toPx(), 40.dp.toPx()),
+                            size = Size(520.dp.toPx(), 90.dp.toPx()),
+                        )
+                        drawRect(
+                            color = colorK,
+                            topLeft = Offset(-20.dp.toPx(), 140.dp.toPx()),
+                            size = Size(520.dp.toPx(), 60.dp.toPx()),
+                        )
+                    }
+                }
+                2 -> {
+                    // Two overlapping large circles
+                    drawCircle(
+                        color = colorB,
+                        radius = 150.dp.toPx(),
+                        center = Offset((-70f + 150f).dp.toPx(), (60f + 150f).dp.toPx()),
+                    )
+                    drawCircle(
+                        color = colorK,
+                        radius = 90.dp.toPx(),
+                        center = Offset((200f + 90f).dp.toPx(), (-50f + 90f).dp.toPx()),
+                    )
+                }
+                else -> {
+                    // Three staggered circles
+                    drawCircle(
+                        color = colorB,
+                        radius = 55.dp.toPx(),
+                        center = Offset((40f + 55f).dp.toPx(), (24f + 55f).dp.toPx()),
+                    )
+                    drawCircle(
+                        color = colorK,
+                        radius = 55.dp.toPx(),
+                        center = Offset((130f + 55f).dp.toPx(), (70f + 55f).dp.toPx()),
+                    )
+                    drawCircle(
+                        color = colorB,
+                        radius = 55.dp.toPx(),
+                        center = Offset((220f + 55f).dp.toPx(), (24f + 55f).dp.toPx()),
+                    )
+                }
+            }
+
+            // Newsprint halftone dot screen over poster shapes
+            val step = 6.dp.toPx()
+            val dotR = 1.4.dp.toPx()
+            var y = step * 0.5f
+            while (y < size.height) {
+                var x = step * 0.5f
+                while (x < size.width) {
+                    drawCircle(
+                        color = bg.copy(alpha = 0.55f),
+                        radius = dotR,
+                        center = Offset(x, y),
+                    )
+                    x += step
+                }
+                y += step
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(14.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(palette.paper)
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = name,
+                fontFamily = HalftoneTypography.Literata,
+                fontWeight = FontWeight.Medium,
+                fontSize = 28.sp,
+                color = palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }

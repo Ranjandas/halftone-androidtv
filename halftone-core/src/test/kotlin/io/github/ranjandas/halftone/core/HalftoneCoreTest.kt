@@ -309,4 +309,24 @@ class HalftoneCoreTest {
         assertEquals("4 days ago", SettingsLogic.agoText(now - 4 * 86_400_000L, now))
         assertNotNull(SettingsLogic.scrollOffset(500f, 600f, 0f, 450f))
     }
+
+    @Test
+    fun `addableApps filters out already placed packages and normalized names including hidden tiles`() {
+        val catalog = listOf(
+            InstalledAppInfo("com.google.android.youtube.tv", "YouTube"),
+            InstalledAppInfo("com.netflix.ninja", "Netflix"),
+            InstalledAppInfo("com.disney.disneyplus", "Disney Plus"),
+            InstalledAppInfo("org.xbmc.kodi", "Kodi"),
+            InstalledAppInfo("org.videolan.vlc", "VLC"),
+        )
+        val onRow = listOf("YouTube", "Netflix", "Disney+")
+        val addable = IconHalftone.addableApps(catalog, onRow) { name ->
+            when (name) {
+                "YouTube" -> "com.google.android.youtube.tv"
+                "Netflix" -> "com.netflix.ninja"
+                else -> null
+            }
+        }
+        assertEquals(listOf("Kodi", "VLC"), addable.map { it.label })
+    }
 }

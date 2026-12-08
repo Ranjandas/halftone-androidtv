@@ -32,12 +32,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ranjandas.halftone.core.AddedApp
 import io.github.ranjandas.halftone.core.CalendarLogic
 import io.github.ranjandas.halftone.core.ClockAndEdition
 import io.github.ranjandas.halftone.core.DayPart
 import io.github.ranjandas.halftone.core.DayPartCalculator
 import io.github.ranjandas.halftone.core.HalftoneStore
 import io.github.ranjandas.halftone.core.HalftoneThemes
+import io.github.ranjandas.halftone.core.IconHalftone
 import io.github.ranjandas.halftone.core.MotionMode
 import io.github.ranjandas.halftone.core.PatternResolver
 import io.github.ranjandas.halftone.core.PatternSize
@@ -52,8 +54,10 @@ import io.github.ranjandas.halftone.data.SettingsRepository
 import io.github.ranjandas.halftone.data.WeatherRepository
 import io.github.ranjandas.halftone.ui.home.HomeScreen
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
+import io.github.ranjandas.halftone.ui.overlays.AddAppsOverlay
 import io.github.ranjandas.halftone.ui.overlays.CalendarLinkOverlay
 import io.github.ranjandas.halftone.ui.overlays.PinPadOverlay
+import io.github.ranjandas.halftone.ui.overlays.PinnedAppsOverlay
 import io.github.ranjandas.halftone.ui.overlays.PlacePickerOverlay
 import io.github.ranjandas.halftone.ui.overlays.TextPromptOverlay
 import io.github.ranjandas.halftone.ui.overlays.WhoOverlay
@@ -78,6 +82,8 @@ enum class ActiveLayer {
     WHO,
     PIN,
     TEXT_PROMPT,
+    ADD_APP,
+    PINNED_APPS,
 }
 
 private data class PinPromptState(
@@ -398,7 +404,10 @@ fun HalftoneApp(
                             activeLayer = ActiveLayer.SETTINGS
                             true
                         }
-                        activeLayer == ActiveLayer.PLACE || activeLayer == ActiveLayer.CALENDAR -> {
+                        activeLayer == ActiveLayer.PLACE ||
+                            activeLayer == ActiveLayer.CALENDAR ||
+                            activeLayer == ActiveLayer.ADD_APP ||
+                            activeLayer == ActiveLayer.PINNED_APPS -> {
                             activeLayer = ActiveLayer.SETTINGS
                             true
                         }
@@ -512,6 +521,8 @@ fun HalftoneApp(
                 onOpenPlacePicker = { activeLayer = ActiveLayer.PLACE },
                 onOpenCalendarLink = { activeLayer = ActiveLayer.CALENDAR },
                 onOpenWho = { activeLayer = ActiveLayer.WHO },
+                onOpenPinnedApps = { activeLayer = ActiveLayer.PINNED_APPS },
+                onOpenAddApps = { activeLayer = ActiveLayer.ADD_APP },
                 onRenameProfile = { target ->
                     textPrompt = TextPromptState(
                         title = "Rename profile",
@@ -721,6 +732,65 @@ fun HalftoneApp(
                     textPrompt = null
                     activeLayer = ActiveLayer.SETTINGS
                 },
+            )
+        }
+
+        if (activeLayer == ActiveLayer.ADD_APP) {
+            val addablePackages = remember(installedApps, settings.order, settings.added) {
+                IconHalftone.addableApps(
+                    catalog = installedApps.map { it.toCoreInfo() },
+                    onRow = settings.order,
+                    resolvePackageForName = { name ->
+                        appRepository.resolveAppEntry(name, settings.added, installedApps)?.packageName
+                    },
+                ).map { it.packageName }.toSet()
+            }
+            val addableEntries = remember(installedApps, addablePackages) {
+                installedApps.filter { it.packageName in addablePackages }
+            }
+            AddAppsOverlay(
+                addableApps = addableEntries,
+                iconPrinter = iconPrinter,
+                motionMode = motionMode,
+                onAddApp = { app ->
+                    scope.launch {
+                        settingsRepository.updateCurrentProfileSettings(initialApps.order, initialApps.added) { s ->
+                            if (app.label in s.order) {
+                                s
+                            } else {
+                                s.copy(
+                                    added = SettingsLogic.cleanAdded(
+                                        s.added + AddedApp(id = app.packageName, name = app.label),
+                                        initialApps.order,
+                                    ),
+                                    order = s.order + app.label,
+                                )
+                            }
+                        }
+                    }
+                    showToast("${app.label} added to your apps")
+                },
+                onClose = { activeLayer = ActiveLayer.SETTINGS },
+            )
+        }
+
+        if (activeLayer == ActiveLayer.PINNED_APPS) {
+            val visibleNames = remember(settings.order, settings.hidden) {
+                settings.order.filter { it !in settings.hidden }
+            }
+            PinnedAppsOverlay(
+                visibleAppNames = visibleNames,
+                pinnedNames = settings.pinned,
+                motionMode = motionMode,
+                onTogglePin = { name ->
+                    scope.launch {
+                        settingsRepository.updateCurrentProfileSettings(initialApps.order, initialApps.added) { s ->
+                            val nextPinned = if (name in s.pinned) s.pinned - name else s.pinned + name
+                            s.copy(pinned = nextPinned)
+                        }
+                    }
+                },
+                onClose = { activeLayer = ActiveLayer.SETTINGS },
             )
         }
 

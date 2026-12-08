@@ -231,6 +231,8 @@ class SettingsOverlayTest {
         var pinRemoved = 0
         var profileRemoved: String? = null
         var whoOpened = 0
+        var addAppsOpened = 0
+        var pinnedAppsOpened = 0
 
         val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
 
@@ -239,7 +241,7 @@ class SettingsOverlayTest {
                 SettingsOverlay(
                     store = storeState,
                     profile = storeState.profiles.first { it.id == storeState.cur },
-                    settings = ProfileSettings(),
+                    settings = ProfileSettings(row = "pinned", pinned = listOf("YouTube")),
                     aboutInfo = AppAboutInfo(
                         versionName = "0.2.0",
                         versionCode = 2,
@@ -265,6 +267,8 @@ class SettingsOverlayTest {
                     onPreviewPartChange = {},
                     onPreviewLateChange = {},
                     onOpenWho = { whoOpened++ },
+                    onOpenPinnedApps = { pinnedAppsOpened++ },
+                    onOpenAddApps = { addAppsOpened++ },
                     onRenameProfile = { renamed = it.id },
                     onAddProfile = { addedCount++ },
                     onConfigurePin = { pinConfigured++ },
@@ -282,6 +286,14 @@ class SettingsOverlayTest {
         // Toggle "Ask who's watching at start"
         composeRule.onNodeWithTag("pref_ask_true").performScrollTo().performClick()
         assertTrue(storeState.ask)
+
+        // Add an app & Pinned apps buttons
+        composeRule.onNodeWithTag("open_add_apps").performScrollTo().performClick()
+        assertEquals(1, addAppsOpened)
+        composeRule.onNodeWithTag("open_pinned_apps").performScrollTo()
+        composeRule.onNodeWithText("1 pinned · Change").assertExists()
+        composeRule.onNodeWithTag("open_pinned_apps").performClick()
+        assertEquals(1, pinnedAppsOpened)
 
         // Profile row actions: Picture cycles avatar, Colour cycles ink, Make Kids toggles flag
         composeRule.onNodeWithTag("prof_avatar_guest").performScrollTo().performClick()
