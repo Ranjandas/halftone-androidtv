@@ -349,4 +349,76 @@ class SettingsOverlayTest {
         composeRule.onNodeWithTag("start_ambient_now").performScrollTo().performClick()
         assertEquals(1, startAmbientClicked)
     }
+
+    @Test
+    fun `backup and restore renders all four pills and arms Load from file for second OK`() {
+        var qrOpened = 0
+        var saveFile = 0
+        var loadFile = 0
+        var loadLink = 0
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                SettingsOverlay(
+                    store = HalftoneStore(),
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    settings = ProfileSettings(),
+                    aboutInfo = AppAboutInfo(
+                        versionName = "0.3.0",
+                        versionCode = 3,
+                        buildDate = "2026-12-08",
+                        buildTimestamp = "2026-12-08T09:00:00Z",
+                        gitSha = "abc1234",
+                        buildType = "Debug",
+                        isDefaultHomeLauncher = false,
+                        deviceModel = "TV",
+                        androidVersion = "14",
+                        apiLevel = 34,
+                        displayResolution = "1920×1080",
+                        refreshRateHz = 60,
+                        rendererKind = WallpaperRendererKind.AGSL_SHADER,
+                        repoUrl = "https://github.com/Ranjandas/halftone-androidtv",
+                        guideUrl = "https://ranjandas.github.io/halftone-androidtv/guide.html",
+                    ),
+                    previewPart = null,
+                    previewLate = false,
+                    onUpdateSettings = {},
+                    onResetProfile = {},
+                    onPreviewPartChange = {},
+                    onPreviewLateChange = {},
+                    onOpenBackupQr = { qrOpened++ },
+                    onBackupSaveFile = { saveFile++ },
+                    onBackupLoadFile = { loadFile++ },
+                    onBackupLoadLink = { loadLink++ },
+                    onOpenHomeSettings = {},
+                    onOpenDeviceSettings = {},
+                    onFlash = {},
+                    onToast = {},
+                    onClose = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("backup_qr").performScrollTo().performClick()
+        assertEquals(1, qrOpened)
+
+        composeRule.onNodeWithTag("backup_save_file").performScrollTo().performClick()
+        assertEquals(1, saveFile)
+
+        // First press arms Load from file without invoking restore callback
+        composeRule.onNodeWithTag("backup_load_file").performScrollTo()
+        composeRule.onNodeWithText("Load from file").assertExists()
+        composeRule.onNodeWithTag("backup_load_file").performClick()
+        assertEquals(0, loadFile)
+        composeRule.onNodeWithText("Press OK again to replace all settings").assertExists()
+
+        // Second press triggers restore and resets label
+        composeRule.onNodeWithTag("backup_load_file").performClick()
+        assertEquals(1, loadFile)
+        composeRule.onNodeWithText("Load from file").assertExists()
+
+        composeRule.onNodeWithTag("backup_load_link").performScrollTo().performClick()
+        assertEquals(1, loadLink)
+    }
 }

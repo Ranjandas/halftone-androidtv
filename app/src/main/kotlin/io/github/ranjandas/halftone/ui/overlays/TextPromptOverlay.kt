@@ -45,6 +45,8 @@ fun TextPromptOverlay(
     initialValue: String,
     placeholder: String = "Name",
     maxLength: Int = 40,
+    externalMessage: String? = null,
+    onTextChanged: () -> Unit = {},
     motionMode: MotionMode,
     onSubmit: (String) -> String?,
     onCancel: () -> Unit,
@@ -113,6 +115,7 @@ fun TextPromptOverlay(
                     onValueChange = { next ->
                         text = next.take(maxLength)
                         if (errorMsg.isNotEmpty()) errorMsg = ""
+                        onTextChanged()
                     },
                     singleLine = true,
                     textStyle = TextStyle(
@@ -130,8 +133,9 @@ fun TextPromptOverlay(
                 )
             }
 
+            val displayedStatus = externalMessage?.takeIf { it.isNotEmpty() } ?: errorMsg
             Text(
-                text = errorMsg,
+                text = displayedStatus,
                 fontSize = 24.sp,
                 color = palette.soft,
                 modifier = Modifier
