@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -92,6 +93,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 private val DATE_FORMATTER = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())
 
@@ -153,14 +155,31 @@ fun HomeScreen(
     }
 
     val firstFocusRequester = remember { FocusRequester() }
+    val scrollState = rememberScrollState()
+    val scrollScope = rememberCoroutineScope()
+    fun scrollToTopIfNeeded() {
+        if (scrollState.value > 0) {
+            scrollScope.launch {
+                if (motionMode == MotionMode.STILL) {
+                    scrollState.scrollTo(0)
+                } else {
+                    scrollState.animateScrollTo(0)
+                }
+            }
+        }
+    }
+
     LaunchedEffect(initialFocusToken) {
+        if (scrollState.value > 0) {
+            scrollState.scrollTo(0)
+        }
         runCatching { firstFocusRequester.requestFocus() }
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scrollState),
     ) {
         Column(
             modifier = Modifier
@@ -170,11 +189,11 @@ fun HomeScreen(
                     translationX = pixelShiftOffset.first.dp.toPx()
                     translationY = pixelShiftOffset.second.dp.toPx()
                 }
-                .padding(start = 104.dp, end = 104.dp, top = 44.dp, bottom = 44.dp),
+                .padding(start = 104.dp, end = 104.dp, top = 28.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
         // 1. Morning edition header
         if (show[HomeSection.EDITION.key] != false) {
@@ -182,7 +201,8 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .drawBottomRule(palette.rule)
-                    .padding(bottom = 16.dp),
+                    .padding(bottom = 10.dp)
+                    .testTag("edition_header"),
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(40.dp),
             ) {
@@ -194,12 +214,12 @@ fun HomeScreen(
                         text = "The Living Room",
                         fontFamily = HalftoneTypography.Literata,
                         fontStyle = FontStyle.Italic,
-                        fontSize = 34.sp,
+                        fontSize = 32.sp,
                         color = palette.ink,
                     )
                     Text(
                         text = "Edition No. $doy",
-                        fontSize = 24.sp,
+                        fontSize = 22.sp,
                         color = palette.soft,
                     )
                 }
@@ -208,7 +228,7 @@ fun HomeScreen(
                     modifier = Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = palette.soft, fontSize = 24.sp)) {
+                        withStyle(SpanStyle(color = palette.soft, fontSize = 22.sp)) {
                             append("Word of the day ")
                         }
                         withStyle(
@@ -216,12 +236,12 @@ fun HomeScreen(
                                 color = palette.ink,
                                 fontFamily = HalftoneTypography.Literata,
                                 fontStyle = FontStyle.Italic,
-                                fontSize = 28.sp,
+                                fontSize = 26.sp,
                             ),
                         ) {
                             append(word.word)
                         }
-                        withStyle(SpanStyle(color = palette.soft, fontSize = 24.sp)) {
+                        withStyle(SpanStyle(color = palette.soft, fontSize = 22.sp)) {
                             append(", ${word.meaning}")
                         }
                     },
@@ -237,7 +257,7 @@ fun HomeScreen(
                         if (calendarLine.isNotEmpty()) {
                             Text(
                                 text = calendarLine,
-                                fontSize = 24.sp,
+                                fontSize = 22.sp,
                                 color = palette.soft,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -247,7 +267,7 @@ fun HomeScreen(
                         if (sunsetText.isNotEmpty()) {
                             Text(
                                 text = "Sunset $sunsetText",
-                                fontSize = 24.sp,
+                                fontSize = 22.sp,
                                 color = palette.soft,
                                 maxLines = 1,
                                 modifier = Modifier.testTag("edition_sunset"),
@@ -265,7 +285,7 @@ fun HomeScreen(
             verticalAlignment = Alignment.Top,
         ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (show[HomeSection.GREETING.key] != false) {
                     Text(
@@ -273,7 +293,7 @@ fun HomeScreen(
                         fontFamily = HalftoneTypography.Literata,
                         fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Light,
-                        fontSize = 40.sp,
+                        fontSize = 36.sp,
                         color = palette.soft,
                     )
                 }
@@ -287,8 +307,8 @@ fun HomeScreen(
                             val clockStyle = TextStyle(
                                 fontFamily = HalftoneTypography.Literata,
                                 fontWeight = FontWeight.Light,
-                                fontSize = 190.sp,
-                                lineHeight = 171.sp,
+                                fontSize = 168.sp,
+                                lineHeight = 152.sp,
                                 letterSpacing = (-3).sp,
                                 fontFeatureSettings = "tnum, lnum",
                                 platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
@@ -305,10 +325,10 @@ fun HomeScreen(
                         if (clock.suffix.isNotEmpty()) {
                             Text(
                                 text = clock.suffix,
-                                fontSize = 48.sp,
+                                fontSize = 42.sp,
                                 fontWeight = FontWeight.Light,
                                 color = palette.soft,
-                                modifier = Modifier.padding(bottom = 18.dp),
+                                modifier = Modifier.padding(bottom = 14.dp),
                             )
                         }
                     }
@@ -318,14 +338,14 @@ fun HomeScreen(
                     Text(
                         text = formattedDate,
                         fontFamily = HalftoneTypography.Literata,
-                        fontSize = 46.sp,
+                        fontSize = 40.sp,
                         color = palette.ink,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
 
                 Row(
-                    modifier = Modifier.padding(top = 20.dp),
+                    modifier = Modifier.padding(top = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -340,24 +360,24 @@ fun HomeScreen(
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(chipBg)
                                 .border(2.dp, palette.rule, RoundedCornerShape(999.dp))
-                                .padding(horizontal = 28.dp, vertical = 12.dp)
+                                .padding(horizontal = 24.dp, vertical = 10.dp)
                                 .testTag("session_chip"),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             HalftoneVectorIcon(
                                 key = "timer",
                                 tint = palette.accent,
-                                modifier = Modifier.size(30.dp),
+                                modifier = Modifier.size(26.dp),
                             )
                             Text(
                                 text = if (isLongSession) "Time for a break?" else "Watching for",
-                                fontSize = 28.sp,
+                                fontSize = 26.sp,
                                 color = palette.soft,
                             )
                             Text(
                                 text = ClockAndEdition.formatDuration(effectiveSessionSec),
-                                fontSize = 28.sp,
+                                fontSize = 26.sp,
                                 fontWeight = FontWeight.Medium,
                                 style = TextStyle(fontFeatureSettings = "tnum, lnum"),
                                 color = palette.ink,
@@ -372,17 +392,18 @@ fun HomeScreen(
                         cornerRadius = 999.dp,
                         tinted = true,
                         motionMode = motionMode,
+                        onFocusChanged = { if (it) scrollToTopIfNeeded() },
                         modifier = Modifier.testTag("profile_chip"),
                     ) {
                         Row(
-                            modifier = Modifier.padding(start = 12.dp, end = 28.dp, top = 8.dp, bottom = 8.dp),
+                            modifier = Modifier.padding(start = 10.dp, end = 24.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            ProfileAvatarCircle(profile = profile, sizeDp = 52)
+                            ProfileAvatarCircle(profile = profile, sizeDp = 46)
                             Text(
                                 text = profile.name,
-                                fontSize = 26.sp,
+                                fontSize = 24.sp,
                                 color = palette.ink,
                             )
                         }
@@ -410,14 +431,14 @@ fun HomeScreen(
         val nowMs = now.toInstant().toEpochMilli()
 
         Column(
-            modifier = Modifier.padding(top = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier.padding(top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (rowMode != RowMode.OFF) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = if (rowMode == RowMode.PINNED) "Pinned" else "Recent apps",
-                        fontSize = 30.sp,
+                        fontSize = 26.sp,
                         color = palette.soft,
                         modifier = Modifier.testTag("first_row_heading"),
                     )
@@ -438,7 +459,7 @@ fun HomeScreen(
                     } else {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(24.dp),
-                            contentPadding = PaddingValues(10.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         ) {
                             itemsIndexed(firstRowApps, key = { _, item -> item.name }) { idx, entry ->
                                 val starterIdx = IconHalftone.STARTER_NAMES.indexOf(entry.name)
@@ -454,8 +475,9 @@ fun HomeScreen(
                                     cornerRadius = 20.dp,
                                     tinted = true,
                                     motionMode = motionMode,
+                                    onFocusChanged = { if (it) scrollToTopIfNeeded() },
                                     modifier = Modifier
-                                        .width(340.dp)
+                                        .width(316.dp)
                                         .then(
                                             if (firstRowHasFocusTarget && idx == 0) {
                                                 Modifier.focusRequester(firstFocusRequester)
@@ -466,8 +488,8 @@ fun HomeScreen(
                                         .testTag("first_row_${entry.name}"),
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         PosterArtwork(
                                             name = entry.name,
@@ -482,7 +504,7 @@ fun HomeScreen(
                                             } else {
                                                 "Pinned"
                                             },
-                                            fontSize = 22.sp,
+                                            fontSize = 20.sp,
                                             color = palette.soft,
                                             modifier = Modifier.padding(horizontal = 4.dp),
                                         )
@@ -495,13 +517,13 @@ fun HomeScreen(
             }
 
             if (show[HomeSection.APPS.key] != false) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = palette.soft, fontSize = 30.sp)) {
+                            withStyle(SpanStyle(color = palette.soft, fontSize = 26.sp)) {
                                 append("Apps")
                             }
-                            withStyle(SpanStyle(color = palette.soft, fontSize = 22.sp)) {
+                            withStyle(SpanStyle(color = palette.soft, fontSize = 20.sp)) {
                                 append("  · hold OK on a tile to move or hide it")
                             }
                         },
@@ -509,7 +531,7 @@ fun HomeScreen(
 
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        contentPadding = PaddingValues(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         itemsIndexed(visibleApps, key = { _, name -> name }) { index, name ->
                             val starterIdx = IconHalftone.STARTER_NAMES.indexOf(name)
@@ -541,6 +563,7 @@ fun HomeScreen(
                                 onStartMove = { onStartMove(name) },
                                 onMoveStep = { dir -> onMoveStep(name, dir) },
                                 onEndMove = { hide -> onEndMove(name, hide) },
+                                onFocusChanged = { if (it) scrollToTopIfNeeded() },
                             )
                         }
 
@@ -551,8 +574,9 @@ fun HomeScreen(
                                 cornerRadius = 22.dp,
                                 tinted = false,
                                 motionMode = motionMode,
+                                onFocusChanged = { if (it) scrollToTopIfNeeded() },
                                 modifier = Modifier
-                                    .size(width = 150.dp, height = 124.dp)
+                                    .size(width = 148.dp, height = 114.dp)
                                     .then(
                                         if (!firstRowHasFocusTarget && visibleApps.isEmpty()) {
                                             Modifier.focusRequester(firstFocusRequester)
@@ -564,16 +588,16 @@ fun HomeScreen(
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     HalftoneVectorIcon(
                                         key = "gear",
                                         tint = rememberTileIconColor(palette.accent),
-                                        modifier = Modifier.size(40.dp),
+                                        modifier = Modifier.size(36.dp),
                                     )
                                     Text(
                                         text = "Settings",
-                                        fontSize = 24.sp,
+                                        fontSize = 22.sp,
                                         color = palette.ink,
                                     )
                                 }
@@ -584,16 +608,16 @@ fun HomeScreen(
             }
 
             if (show[HomeSection.INPUTS.key] != false && tvInputs.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Inputs",
-                        fontSize = 30.sp,
+                        fontSize = 26.sp,
                         color = palette.soft,
                         modifier = Modifier.testTag("inputs_heading"),
                     )
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        contentPadding = PaddingValues(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         itemsIndexed(tvInputs, key = { _, item -> item.id }) { index, item ->
                             val hiColor = palette.processColor(index + 2)
@@ -639,12 +663,14 @@ fun HomeScreen(
 
             if (show[HomeSection.HINTS.key] != false) {
                 Box(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("remote_hints"),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = "Arrows move · OK selects · Hold OK arranges · Back closes",
-                        fontSize = 22.sp,
+                        fontSize = 20.sp,
                         color = palette.soft,
                     )
                 }
@@ -678,9 +704,9 @@ private fun WeatherCard(
             .clip(RoundedCornerShape(28.dp))
             .background(palette.card)
             .border(2.dp, palette.rule, RoundedCornerShape(28.dp))
-            .padding(26.dp)
+            .padding(20.dp)
             .testTag("weather_card"),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -689,13 +715,13 @@ private fun WeatherCard(
         ) {
             Text(
                 text = placeName,
-                fontSize = 28.sp,
+                fontSize = 26.sp,
                 fontWeight = FontWeight.Medium,
                 color = palette.ink,
             )
             Text(
                 text = status.text,
-                fontSize = 22.sp,
+                fontSize = 20.sp,
                 color = palette.soft,
                 modifier = Modifier.testTag("weather_status"),
             )
@@ -703,55 +729,58 @@ private fun WeatherCard(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(32.dp),
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             if (data != null) {
                 HalftoneVectorIcon(
                     key = data.i,
                     tint = palette.c3,
-                    modifier = Modifier.size(100.dp),
+                    modifier = Modifier.size(84.dp),
                 )
             } else {
-                Box(modifier = Modifier.size(100.dp))
+                Box(modifier = Modifier.size(84.dp))
             }
             Column {
                 Text(
                     text = data?.let { ClockAndEdition.temperature(it.t.toDouble(), unit) } ?: "–",
                     fontFamily = HalftoneTypography.Literata,
-                    fontSize = 92.sp,
-                    lineHeight = 92.sp,
+                    fontSize = 78.sp,
+                    lineHeight = 78.sp,
                     fontWeight = FontWeight.Light,
-                    style = TextStyle(fontFeatureSettings = "tnum, lnum"),
+                    style = TextStyle(
+                        fontFeatureSettings = "tnum, lnum",
+                        platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                    ),
                     color = palette.ink,
                 )
                 val cond = data?.c ?: if (status.state == WeatherStatusState.NONE) "No connection" else ""
                 if (cond.isNotEmpty()) {
                     Text(
                         text = cond,
-                        fontSize = 30.sp,
+                        fontSize = 26.sp,
                         color = palette.soft,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
             }
         }
 
         if (data != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                 val hi = ClockAndEdition.temperature(data.hi.toDouble(), unit)
                 val lo = ClockAndEdition.temperature(data.lo.toDouble(), unit)
-                Text(text = "H $hi  L $lo", fontSize = 24.sp, color = palette.soft)
-                Text(text = "Humidity ${data.h}%", fontSize = 24.sp, color = palette.soft)
+                Text(text = "H $hi  L $lo", fontSize = 22.sp, color = palette.soft)
+                Text(text = "Humidity ${data.h}%", fontSize = 22.sp, color = palette.soft)
                 Text(
                     text = "Wind ${ClockAndEdition.windSpeed(data.w.toDouble(), unit)}",
-                    fontSize = 24.sp,
+                    fontSize = 22.sp,
                     color = palette.soft,
                 )
             }
         } else {
             Text(
                 text = "Weather by Open-Meteo",
-                fontSize = 24.sp,
+                fontSize = 22.sp,
                 color = palette.soft,
             )
         }
@@ -763,7 +792,7 @@ private fun WeatherCard(
         }
         Text(
             text = credit,
-            fontSize = 18.sp,
+            fontSize = 16.sp,
             color = palette.soft,
         )
 
@@ -773,7 +802,7 @@ private fun WeatherCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp),
+                        .padding(top = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     data.d.take(5).forEach { day ->
@@ -785,20 +814,20 @@ private fun WeatherCard(
                         Column(
                             modifier = Modifier.weight(1f),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            Text(text = shortDay, fontSize = 22.sp, color = palette.soft)
+                            Text(text = shortDay, fontSize = 20.sp, color = palette.soft)
                             HalftoneVectorIcon(
                                 key = day.icon,
                                 tint = palette.ink,
-                                modifier = Modifier.size(36.dp),
+                                modifier = Modifier.size(32.dp),
                             )
                             Text(
                                 text = buildAnnotatedString {
                                     withStyle(SpanStyle(color = palette.ink)) { append("$hi ") }
                                     withStyle(SpanStyle(color = palette.soft)) { append(lo) }
                                 },
-                                fontSize = 22.sp,
+                                fontSize = 20.sp,
                                 style = TextStyle(fontFeatureSettings = "tnum, lnum"),
                                 textAlign = TextAlign.Center,
                             )
@@ -825,6 +854,7 @@ private fun AppTileButton(
     onStartMove: () -> Unit,
     onMoveStep: (Char) -> Unit,
     onEndMove: (Boolean) -> Unit,
+    onFocusChanged: ((Boolean) -> Unit)? = null,
 ) {
     val palette = LocalHalftonePalette.current
 
@@ -835,6 +865,7 @@ private fun AppTileButton(
         onLongClick = {
             if (!isMoving) onStartMove()
         },
+        onFocusChanged = onFocusChanged,
         onKeyEvent = { ev ->
             if (ev.type == KeyEventType.KeyDown) {
                 if (isMoving) {
@@ -872,13 +903,13 @@ private fun AppTileButton(
         tinted = true,
         isMoving = isMoving,
         motionMode = motionMode,
-        modifier = modifier.size(width = 160.dp, height = 124.dp),
+        modifier = modifier.size(width = 156.dp, height = 114.dp),
     ) {
         val focused = LocalHalftoneFocused.current
         val iconTint = rememberTileIconColor(accentColor, focused)
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(horizontal = 10.dp),
         ) {
             AppTileIcon(
@@ -891,11 +922,11 @@ private fun AppTileButton(
             )
             Text(
                 text = name,
-                fontSize = 24.sp,
+                fontSize = 22.sp,
                 color = palette.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 140.dp),
+                modifier = Modifier.widthIn(max = 136.dp),
             )
         }
     }
@@ -915,12 +946,12 @@ private fun AppTileIcon(
 
     when (iconStyle) {
         IconStyle.LETTER -> {
-            Box(modifier = Modifier.height(44.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.height(42.dp), contentAlignment = Alignment.Center) {
                 Text(
                     text = IconHalftone.appInitials(name),
                     fontFamily = HalftoneTypography.Literata,
-                    fontSize = 40.sp,
-                    lineHeight = 44.sp,
+                    fontSize = 38.sp,
+                    lineHeight = 42.sp,
                     color = iconTint,
                 )
             }
@@ -936,17 +967,17 @@ private fun AppTileIcon(
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(12.dp)),
                 )
             } else if (starterIconKey != null) {
-                HalftoneVectorIcon(key = starterIconKey, tint = iconTint, modifier = Modifier.size(46.dp))
+                HalftoneVectorIcon(key = starterIconKey, tint = iconTint, modifier = Modifier.size(42.dp))
             } else {
-                Box(modifier = Modifier.height(52.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.height(48.dp), contentAlignment = Alignment.Center) {
                     Text(
                         text = IconHalftone.appInitials(name),
                         fontFamily = HalftoneTypography.Literata,
-                        fontSize = 42.sp,
+                        fontSize = 38.sp,
                         color = palette.ink,
                     )
                 }
@@ -963,16 +994,16 @@ private fun AppTileIcon(
                     bitmap = bmp,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(52.dp),
+                    modifier = Modifier.size(48.dp),
                 )
             } else if (starterIconKey != null) {
-                HalftoneVectorIcon(key = starterIconKey, tint = iconTint, modifier = Modifier.size(46.dp))
+                HalftoneVectorIcon(key = starterIconKey, tint = iconTint, modifier = Modifier.size(42.dp))
             } else {
-                Box(modifier = Modifier.height(52.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.height(48.dp), contentAlignment = Alignment.Center) {
                     Text(
                         text = IconHalftone.appInitials(name),
                         fontFamily = HalftoneTypography.Literata,
-                        fontSize = 42.sp,
+                        fontSize = 38.sp,
                         color = iconTint,
                     )
                 }
@@ -1050,7 +1081,7 @@ private fun PosterArtwork(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(150.dp)
+            .height(112.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(bg),
     ) {
@@ -1060,13 +1091,13 @@ private fun PosterArtwork(
                     // Circle top-right + bottom ink band
                     drawCircle(
                         color = colorB,
-                        radius = 85.dp.toPx(),
-                        center = Offset(size.width - 44.dp.toPx() - 85.dp.toPx(), 18.dp.toPx() + 85.dp.toPx()),
+                        radius = 64.dp.toPx(),
+                        center = Offset(size.width - 34.dp.toPx() - 64.dp.toPx(), 12.dp.toPx() + 64.dp.toPx()),
                     )
                     drawRect(
                         color = colorK,
-                        topLeft = Offset(0f, size.height - 78.dp.toPx()),
-                        size = Size(size.width, 78.dp.toPx()),
+                        topLeft = Offset(0f, size.height - 56.dp.toPx()),
+                        size = Size(size.width, 56.dp.toPx()),
                     )
                 }
                 1 -> {
@@ -1074,13 +1105,13 @@ private fun PosterArtwork(
                     rotate(degrees = -18f, pivot = Offset(size.width * 0.5f, size.height * 0.5f)) {
                         drawRect(
                             color = colorB,
-                            topLeft = Offset(-60.dp.toPx(), 40.dp.toPx()),
-                            size = Size(520.dp.toPx(), 90.dp.toPx()),
+                            topLeft = Offset(-50.dp.toPx(), 26.dp.toPx()),
+                            size = Size(480.dp.toPx(), 66.dp.toPx()),
                         )
                         drawRect(
                             color = colorK,
-                            topLeft = Offset(-20.dp.toPx(), 140.dp.toPx()),
-                            size = Size(520.dp.toPx(), 60.dp.toPx()),
+                            topLeft = Offset(-20.dp.toPx(), 102.dp.toPx()),
+                            size = Size(480.dp.toPx(), 46.dp.toPx()),
                         )
                     }
                 }
@@ -1088,31 +1119,31 @@ private fun PosterArtwork(
                     // Two overlapping large circles
                     drawCircle(
                         color = colorB,
-                        radius = 150.dp.toPx(),
-                        center = Offset((-70f + 150f).dp.toPx(), (60f + 150f).dp.toPx()),
+                        radius = 112.dp.toPx(),
+                        center = Offset((-52f + 112f).dp.toPx(), (44f + 112f).dp.toPx()),
                     )
                     drawCircle(
                         color = colorK,
-                        radius = 90.dp.toPx(),
-                        center = Offset((200f + 90f).dp.toPx(), (-50f + 90f).dp.toPx()),
+                        radius = 68.dp.toPx(),
+                        center = Offset((186f + 68f).dp.toPx(), (-36f + 68f).dp.toPx()),
                     )
                 }
                 else -> {
                     // Three staggered circles
                     drawCircle(
                         color = colorB,
-                        radius = 55.dp.toPx(),
-                        center = Offset((40f + 55f).dp.toPx(), (24f + 55f).dp.toPx()),
+                        radius = 42.dp.toPx(),
+                        center = Offset((32f + 42f).dp.toPx(), (16f + 42f).dp.toPx()),
                     )
                     drawCircle(
                         color = colorK,
-                        radius = 55.dp.toPx(),
-                        center = Offset((130f + 55f).dp.toPx(), (70f + 55f).dp.toPx()),
+                        radius = 42.dp.toPx(),
+                        center = Offset((116f + 42f).dp.toPx(), (52f + 42f).dp.toPx()),
                     )
                     drawCircle(
                         color = colorB,
-                        radius = 55.dp.toPx(),
-                        center = Offset((220f + 55f).dp.toPx(), (24f + 55f).dp.toPx()),
+                        radius = 42.dp.toPx(),
+                        center = Offset((200f + 42f).dp.toPx(), (16f + 42f).dp.toPx()),
                     )
                 }
             }
@@ -1129,16 +1160,16 @@ private fun PosterArtwork(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(14.dp)
+                .padding(10.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(palette.paper)
-                .padding(horizontal = 14.dp, vertical = 4.dp),
+                .padding(horizontal = 12.dp, vertical = 3.dp),
         ) {
             Text(
                 text = name,
                 fontFamily = HalftoneTypography.Literata,
                 fontWeight = FontWeight.Medium,
-                fontSize = 28.sp,
+                fontSize = 24.sp,
                 color = palette.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -385,5 +386,153 @@ class HomeScreenTest {
         composeRule.onNodeWithText("No signal").assertExists()
         composeRule.onNodeWithTag("input_tile_HDMI:1").performScrollTo().performClick()
         assertEquals("id/hdmi1", switched?.id)
+    }
+
+    @Test
+    fun `populated Recent apps, 5-day weather, edition header, apps and hints all fit within 1080p without clipping`() {
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+        val now = ZonedDateTime.of(2026, 12, 8, 9, 10, 0, 0, ZoneId.of("UTC"))
+        val nowMs = now.toInstant().toEpochMilli()
+        val forecast = ForecastData(
+            t = 14,
+            c = "Partly cloudy",
+            i = "pc",
+            isDay = true,
+            hi = 20,
+            lo = 11,
+            h = 61,
+            w = 13,
+            d = listOf(
+                DailyForecast("rain", 21, 13, "2026-12-10"),
+                DailyForecast("cloud", 22, 14, "2026-12-11"),
+                DailyForecast("sun", 36, 14, "2026-12-12"),
+                DailyForecast("sun", 35, 21, "2026-12-13"),
+                DailyForecast("rain", 23, 16, "2026-12-14"),
+            ),
+        )
+        val cache = WeatherCache("-37.81,144.96", nowMs, forecast)
+        val settings = ProfileSettings(
+            order = listOf("YouTube", "Netflix", "Prime Video", "Disney+", "SmartTube"),
+            row = "recent",
+            recent = listOf(
+                RecentEntry("SmartTube", nowMs - 240_000L),
+                RecentEntry("YouTube", nowMs - 600_000L),
+            ),
+            motion = "still",
+        )
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                HomeScreen(
+                    settings = settings,
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    placeName = "Melbourne",
+                    weatherState = WeatherUiState(cache = cache),
+                    installedApps = emptyList(),
+                    iconPrinter = HalftoneIconPrinter(),
+                    movingTile = null,
+                    previewPart = null,
+                    previewLate = false,
+                    now = now,
+                    sessionSeconds = 180L,
+                    initialFocusToken = 0,
+                    onOpenApp = {},
+                    onStartMove = {},
+                    onMoveStep = { _, _ -> },
+                    onEndMove = { _, _ -> },
+                    onOpenSettings = {},
+                    onOpenProfiles = {},
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        val editionBounds = composeRule.onNodeWithTag("edition_header").fetchSemanticsNode().boundsInRoot
+        val weatherBounds = composeRule.onNodeWithTag("weather_card").fetchSemanticsNode().boundsInRoot
+        val recentBounds = composeRule.onNodeWithTag("first_row_SmartTube").fetchSemanticsNode().boundsInRoot
+        val appBounds = composeRule.onNodeWithTag("app_tile_YouTube").fetchSemanticsNode().boundsInRoot
+        val hintsBounds = composeRule.onNodeWithTag("remote_hints").fetchSemanticsNode().boundsInRoot
+
+        assertTrue("Expected edition_header top >= 0f, got ${editionBounds.top}", editionBounds.top >= 0f)
+        assertTrue("Expected weather_card inside 1080p, got ${weatherBounds.top}..${weatherBounds.bottom}", weatherBounds.top >= 0f && weatherBounds.bottom <= 1080f)
+        assertTrue("Expected Recent card inside 1080p, got ${recentBounds.top}..${recentBounds.bottom}", recentBounds.top >= 0f && recentBounds.bottom <= 1080f)
+        assertTrue("Expected App tile inside 1080p, got ${appBounds.top}..${appBounds.bottom}", appBounds.top >= 0f && appBounds.bottom <= 1080f)
+        assertTrue("Expected remote_hints bottom <= 1080f, got ${hintsBounds.bottom}", hintsBounds.bottom <= 1080f)
+
+        composeRule.onNodeWithTag("app_tile_YouTube").performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
+        val editionAfterAppFocus = composeRule.onNodeWithTag("edition_header").fetchSemanticsNode().boundsInRoot
+        assertTrue("Expected edition_header top >= 0f when Apps focused, got ${editionAfterAppFocus.top}", editionAfterAppFocus.top >= 0f)
+    }
+
+    @Test
+    fun `moving focus down to Inputs and back up to profile chip returns edition header to top`() {
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+        val now = ZonedDateTime.of(2026, 12, 8, 9, 10, 0, 0, ZoneId.of("UTC"))
+        val nowMs = now.toInstant().toEpochMilli()
+        val forecast = ForecastData(
+            t = 14,
+            c = "Partly cloudy",
+            i = "pc",
+            isDay = true,
+            hi = 20,
+            lo = 11,
+            h = 61,
+            w = 13,
+            d = listOf(
+                DailyForecast("rain", 21, 13, "2026-12-10"),
+                DailyForecast("cloud", 22, 14, "2026-12-11"),
+                DailyForecast("sun", 36, 14, "2026-12-12"),
+                DailyForecast("sun", 35, 21, "2026-12-13"),
+                DailyForecast("rain", 23, 16, "2026-12-14"),
+            ),
+        )
+        val cache = WeatherCache("-37.81,144.96", nowMs, forecast)
+        val settings = ProfileSettings(
+            order = listOf("YouTube", "Netflix", "Prime Video", "Disney+", "SmartTube"),
+            row = "recent",
+            recent = listOf(RecentEntry("SmartTube", nowMs - 240_000L)),
+            motion = "still",
+        )
+        val inputs = listOf(TvInputItem("id/hdmi1", "HDMI:1", "HDMI 1", "Console"))
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                HomeScreen(
+                    settings = settings,
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    placeName = "Melbourne",
+                    weatherState = WeatherUiState(cache = cache),
+                    tvInputs = inputs,
+                    installedApps = emptyList(),
+                    iconPrinter = HalftoneIconPrinter(),
+                    movingTile = null,
+                    previewPart = null,
+                    previewLate = false,
+                    now = now,
+                    sessionSeconds = 180L,
+                    initialFocusToken = 0,
+                    onOpenApp = {},
+                    onStartMove = {},
+                    onMoveStep = { _, _ -> },
+                    onEndMove = { _, _ -> },
+                    onOpenSettings = {},
+                    onOpenProfiles = {},
+                )
+            }
+        }
+
+        val inputTile = composeRule.onNodeWithTag("input_tile_HDMI:1")
+        inputTile.performScrollTo()
+        inputTile.performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("profile_chip").performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
+
+        val editionBounds = composeRule.onNodeWithTag("edition_header").fetchSemanticsNode().boundsInRoot
+        val weatherBounds = composeRule.onNodeWithTag("weather_card").fetchSemanticsNode().boundsInRoot
+        assertTrue("Expected edition_header restored to top >= 0f, got ${editionBounds.top}", editionBounds.top >= 0f)
+        assertTrue("Expected weather_card restored to top >= 0f, got ${weatherBounds.top}", weatherBounds.top >= 0f)
     }
 }
