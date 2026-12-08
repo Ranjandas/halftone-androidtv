@@ -42,6 +42,7 @@ import io.github.ranjandas.halftone.core.MotionMode
 import io.github.ranjandas.halftone.core.PatternResolver
 import io.github.ranjandas.halftone.core.PatternSize
 import io.github.ranjandas.halftone.core.Place
+import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.core.SettingsLogic
 import io.github.ranjandas.halftone.core.WallpaperPattern
 import io.github.ranjandas.halftone.data.AppRepository
@@ -52,7 +53,10 @@ import io.github.ranjandas.halftone.data.WeatherRepository
 import io.github.ranjandas.halftone.ui.home.HomeScreen
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
 import io.github.ranjandas.halftone.ui.overlays.CalendarLinkOverlay
+import io.github.ranjandas.halftone.ui.overlays.PinPadOverlay
 import io.github.ranjandas.halftone.ui.overlays.PlacePickerOverlay
+import io.github.ranjandas.halftone.ui.overlays.TextPromptOverlay
+import io.github.ranjandas.halftone.ui.overlays.WhoOverlay
 import io.github.ranjandas.halftone.ui.settings.SettingsOverlay
 import io.github.ranjandas.halftone.ui.theme.TvStageLayout
 import io.github.ranjandas.halftone.ui.theme.rememberAnimatedHalftonePalette
@@ -71,7 +75,27 @@ enum class ActiveLayer {
     SETTINGS,
     PLACE,
     CALENDAR,
+    WHO,
+    PIN,
+    TEXT_PROMPT,
 }
+
+private data class PinPromptState(
+    val sessionKey: Any,
+    val title: String,
+    val expectedPin: String?,
+    val wrongMessage: String = "Wrong PIN. Try again.",
+    val returnLayer: ActiveLayer,
+    val onAccepted: (String) -> Unit,
+)
+
+private data class TextPromptState(
+    val title: String,
+    val initialValue: String,
+    val placeholder: String = "Name",
+    val maxLength: Int = 16,
+    val onSubmit: (String) -> String?,
+)
 
 @Composable
 fun HalftoneApp(
@@ -89,7 +113,8 @@ fun HalftoneApp(
         calendarRepository ?: CalendarRepository(context)
     }
 
-    val store by settingsRepository.storeFlow.collectAsState(initial = HalftoneStore())
+    val loadedStore by settingsRepository.storeFlow.collectAsState(initial = null as HalftoneStore?)
+    val store = loadedStore ?: HalftoneStore()
     val installedApps by appRepository.installedApps.collectAsState()
     val weatherState by resolvedWeatherRepo.state.collectAsState()
     val calendarState by resolvedCalendarRepo.state.collectAsState()
@@ -141,6 +166,20 @@ fun HalftoneApp(
     }
 
     var activeLayer by remember { mutableStateOf(ActiveLayer.HOME) }
+    var didInitialGate by remember { mutableStateOf(false) }
+    LaunchedEffect(loadedStore != null) {
+        val initial = loadedStore
+        if (initial != null && !didInitialGate) {
+            didInitialGate = true
+            if (initial.ask) {
+                activeLayer = ActiveLayer.WHO
+            }
+        }
+    }
+
+    var pinPrompt by remember { mutableStateOf<PinPromptState?>(null) }
+    var textPrompt by remember { mutableStateOf<TextPromptState?>(null) }
+    var promptSeq by remember { mutableIntStateOf(0) }
     var movingTile by remember { mutableStateOf<String?>(null) }
     var previewPart by remember { mutableStateOf<DayPart?>(null) }
     var previewLate by remember { mutableStateOf(false) }
@@ -273,25 +312,90 @@ fun HalftoneApp(
 
     val sessionSeconds = ((System.currentTimeMillis() - sessionStartMs) / 1000L).coerceAtLeast(0L)
 
+    fun requestOpenSettings() {
+        movingTile = null
+        if (SettingsLogic.needsPin(activeProfile, null, store.pin)) {
+            val expectedPin = store.pin
+            pinPrompt = PinPromptState(
+                sessionKey = ++promptSeq,
+                title = "PIN to open settings",
+                expectedPin = expectedPin,
+                returnLayer = ActiveLayer.HOME,
+                onAccepted = {
+                    pinPrompt = null
+                    activeLayer = ActiveLayer.SETTINGS
+                },
+            )
+            activeLayer = ActiveLayer.PIN
+        } else {
+            activeLayer = ActiveLayer.SETTINGS
+        }
+    }
+
+    fun requestSwitchProfile(target: ProfileInfo) {
+        fun commitSwitch() {
+            scope.launch {
+                settingsRepository.updateStore { it.copy(cur = target.id) }
+            }
+            flashNonce++
+            activeLayer = ActiveLayer.HOME
+            homeFocusToken++
+            showToast("Hi, ${target.name}")
+        }
+        if (SettingsLogic.needsPin(activeProfile, target, store.pin)) {
+            val expectedPin = store.pin
+            pinPrompt = PinPromptState(
+                sessionKey = ++promptSeq,
+                title = "PIN to leave ${activeProfile.name}",
+                expectedPin = expectedPin,
+                returnLayer = ActiveLayer.WHO,
+                onAccepted = {
+                    pinPrompt = null
+                    commitSwitch()
+                },
+            )
+            activeLayer = ActiveLayer.PIN
+        } else {
+            commitSwitch()
+        }
+    }
+
     TvStageLayout(
         palette = palette,
         modifier = Modifier.onPreviewKeyEvent { ev ->
             if (ev.type != KeyEventType.KeyDown || ev.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent false
             when (ev.key) {
                 Key.Menu, Key.Settings, Key.S -> {
-                    if (activeLayer == ActiveLayer.SETTINGS) {
+                    val isTypingOverlay = activeLayer == ActiveLayer.PLACE ||
+                        activeLayer == ActiveLayer.CALENDAR ||
+                        activeLayer == ActiveLayer.TEXT_PROMPT
+                    if (ev.key == Key.S && isTypingOverlay) {
+                        false
+                    } else if (activeLayer == ActiveLayer.SETTINGS) {
                         activeLayer = ActiveLayer.HOME
                         homeFocusToken++
+                        true
                     } else {
-                        movingTile = null
-                        activeLayer = ActiveLayer.SETTINGS
+                        requestOpenSettings()
+                        true
                     }
-                    true
                 }
                 Key.Back, Key.Escape -> {
                     when {
                         movingTile != null -> {
                             movingTile = null
+                            true
+                        }
+                        activeLayer == ActiveLayer.PIN -> {
+                            val backTo = pinPrompt?.returnLayer ?: ActiveLayer.HOME
+                            pinPrompt = null
+                            activeLayer = backTo
+                            if (backTo == ActiveLayer.HOME) homeFocusToken++
+                            true
+                        }
+                        activeLayer == ActiveLayer.TEXT_PROMPT -> {
+                            textPrompt = null
+                            activeLayer = ActiveLayer.SETTINGS
                             true
                         }
                         activeLayer == ActiveLayer.PLACE || activeLayer == ActiveLayer.CALENDAR -> {
@@ -371,12 +475,10 @@ fun HalftoneApp(
                     showToast("$name hidden. Bring it back in Settings")
                 }
             },
-            onOpenSettings = {
-                movingTile = null
-                activeLayer = ActiveLayer.SETTINGS
-            },
+            onOpenSettings = { requestOpenSettings() },
             onOpenProfiles = {
-                showToast("Profile switcher arrives in Milestone 3")
+                movingTile = null
+                activeLayer = ActiveLayer.WHO
             },
         )
 
@@ -399,6 +501,9 @@ fun HalftoneApp(
                         )
                     }
                 },
+                onUpdateStore = { transform ->
+                    scope.launch { settingsRepository.updateStore(transform) }
+                },
                 onResetProfile = {
                     scope.launch { settingsRepository.resetCurrentProfile() }
                 },
@@ -406,6 +511,107 @@ fun HalftoneApp(
                 onPreviewLateChange = { previewLate = it },
                 onOpenPlacePicker = { activeLayer = ActiveLayer.PLACE },
                 onOpenCalendarLink = { activeLayer = ActiveLayer.CALENDAR },
+                onOpenWho = { activeLayer = ActiveLayer.WHO },
+                onRenameProfile = { target ->
+                    textPrompt = TextPromptState(
+                        title = "Rename profile",
+                        initialValue = target.name,
+                        maxLength = 16,
+                    ) { raw ->
+                        val cleaned = SettingsLogic.cleanName(raw)
+                        if (cleaned.isEmpty()) {
+                            "Type a name first."
+                        } else {
+                            scope.launch {
+                                settingsRepository.updateStore { s ->
+                                    s.copy(
+                                        profiles = s.profiles.map {
+                                            if (it.id == target.id) it.copy(name = cleaned) else it
+                                        },
+                                    )
+                                }
+                            }
+                            textPrompt = null
+                            activeLayer = ActiveLayer.SETTINGS
+                            null
+                        }
+                    }
+                    activeLayer = ActiveLayer.TEXT_PROMPT
+                },
+                onAddProfile = {
+                    textPrompt = TextPromptState(
+                        title = "New profile",
+                        initialValue = "",
+                        maxLength = 16,
+                    ) { raw ->
+                        val cleaned = SettingsLogic.cleanName(raw)
+                        if (cleaned.isEmpty()) {
+                            "Type a name first."
+                        } else {
+                            scope.launch {
+                                settingsRepository.updateStore { s ->
+                                    if (s.profiles.size >= io.github.ranjandas.halftone.core.MAX_PROFILES) {
+                                        s
+                                    } else {
+                                        val added = ProfileInfo(
+                                            id = SettingsLogic.newProfileId(s.profiles),
+                                            name = cleaned,
+                                            ink = s.profiles.size % 5,
+                                        )
+                                        s.copy(profiles = s.profiles + added)
+                                    }
+                                }
+                            }
+                            textPrompt = null
+                            activeLayer = ActiveLayer.SETTINGS
+                            null
+                        }
+                    }
+                    activeLayer = ActiveLayer.TEXT_PROMPT
+                },
+                onConfigurePin = {
+                    pinPrompt = PinPromptState(
+                        sessionKey = ++promptSeq,
+                        title = "Choose a 4-digit PIN",
+                        expectedPin = null,
+                        returnLayer = ActiveLayer.SETTINGS,
+                        onAccepted = { firstPin ->
+                            pinPrompt = PinPromptState(
+                                sessionKey = ++promptSeq,
+                                title = "Enter it again",
+                                expectedPin = firstPin,
+                                wrongMessage = "That didn't match. Try again.",
+                                returnLayer = ActiveLayer.SETTINGS,
+                                onAccepted = { confirmed ->
+                                    scope.launch {
+                                        settingsRepository.updateStore { it.copy(pin = confirmed) }
+                                    }
+                                    pinPrompt = null
+                                    activeLayer = ActiveLayer.SETTINGS
+                                    showToast("Kids PIN set")
+                                },
+                            )
+                        },
+                    )
+                    activeLayer = ActiveLayer.PIN
+                },
+                onRemovePin = {
+                    scope.launch {
+                        settingsRepository.updateStore { it.copy(pin = null) }
+                    }
+                    showToast("Kids PIN removed")
+                },
+                onRemoveProfile = { target ->
+                    scope.launch {
+                        settingsRepository.updateStore { s ->
+                            s.copy(
+                                profiles = s.profiles.filterNot { it.id == target.id },
+                                data = s.data - target.id,
+                            )
+                        }
+                    }
+                    showToast("${target.name} removed")
+                },
                 onOpenHomeSettings = {
                     if (!DeviceInfoProvider.openHomeSettings(context)) {
                         showToast("Couldn't open Home app settings")
@@ -472,6 +678,49 @@ fun HalftoneApp(
                     activeLayer = ActiveLayer.SETTINGS
                 },
                 onClose = { activeLayer = ActiveLayer.SETTINGS },
+            )
+        }
+
+        if (activeLayer == ActiveLayer.WHO) {
+            WhoOverlay(
+                profiles = store.profiles,
+                currentProfileId = store.cur,
+                motionMode = motionMode,
+                onSelectProfile = { chosen -> requestSwitchProfile(chosen) },
+            )
+        }
+
+        val currentPinPrompt = pinPrompt
+        if (activeLayer == ActiveLayer.PIN && currentPinPrompt != null) {
+            PinPadOverlay(
+                sessionKey = currentPinPrompt.sessionKey,
+                title = currentPinPrompt.title,
+                expectedPin = currentPinPrompt.expectedPin,
+                wrongMessage = currentPinPrompt.wrongMessage,
+                motionMode = motionMode,
+                onAccepted = currentPinPrompt.onAccepted,
+                onCancel = {
+                    val backTo = currentPinPrompt.returnLayer
+                    pinPrompt = null
+                    activeLayer = backTo
+                    if (backTo == ActiveLayer.HOME) homeFocusToken++
+                },
+            )
+        }
+
+        val currentTextPrompt = textPrompt
+        if (activeLayer == ActiveLayer.TEXT_PROMPT && currentTextPrompt != null) {
+            TextPromptOverlay(
+                title = currentTextPrompt.title,
+                initialValue = currentTextPrompt.initialValue,
+                placeholder = currentTextPrompt.placeholder,
+                maxLength = currentTextPrompt.maxLength,
+                motionMode = motionMode,
+                onSubmit = currentTextPrompt.onSubmit,
+                onCancel = {
+                    textPrompt = null
+                    activeLayer = ActiveLayer.SETTINGS
+                },
             )
         }
 

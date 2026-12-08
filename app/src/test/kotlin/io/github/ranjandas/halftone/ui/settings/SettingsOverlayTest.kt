@@ -221,4 +221,96 @@ class SettingsOverlayTest {
         composeRule.onNodeWithTag("open_calendar_link").performScrollTo()
         composeRule.onNodeWithText("Linked · Change").assertExists()
     }
+
+    @Test
+    fun `manages profiles, kids flag, Kids PIN buttons, and startup Ask toggle`() {
+        var storeState by mutableStateOf(HalftoneStore())
+        var renamed: String? = null
+        var addedCount = 0
+        var pinConfigured = 0
+        var pinRemoved = 0
+        var profileRemoved: String? = null
+        var whoOpened = 0
+
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                SettingsOverlay(
+                    store = storeState,
+                    profile = storeState.profiles.first { it.id == storeState.cur },
+                    settings = ProfileSettings(),
+                    aboutInfo = AppAboutInfo(
+                        versionName = "0.2.0",
+                        versionCode = 2,
+                        buildDate = "2026-12-08",
+                        buildTimestamp = "2026-12-08T09:00:00Z",
+                        gitSha = "abc1234",
+                        buildType = "Debug",
+                        isDefaultHomeLauncher = false,
+                        deviceModel = "TV",
+                        androidVersion = "13",
+                        apiLevel = 33,
+                        displayResolution = "1920×1080",
+                        refreshRateHz = 60,
+                        rendererKind = WallpaperRendererKind.AGSL_SHADER,
+                        repoUrl = "https://github.com/Ranjandas/halftone-androidtv",
+                        guideUrl = "https://ranjandas.github.io/halftone-androidtv/guide.html",
+                    ),
+                    previewPart = null,
+                    previewLate = false,
+                    onUpdateSettings = {},
+                    onUpdateStore = { transform -> storeState = transform(storeState) },
+                    onResetProfile = {},
+                    onPreviewPartChange = {},
+                    onPreviewLateChange = {},
+                    onOpenWho = { whoOpened++ },
+                    onRenameProfile = { renamed = it.id },
+                    onAddProfile = { addedCount++ },
+                    onConfigurePin = { pinConfigured++ },
+                    onRemovePin = { pinRemoved++ },
+                    onRemoveProfile = { profileRemoved = it.id },
+                    onOpenHomeSettings = {},
+                    onOpenDeviceSettings = {},
+                    onFlash = {},
+                    onToast = {},
+                    onClose = {},
+                )
+            }
+        }
+
+        // Toggle "Ask who's watching at start"
+        composeRule.onNodeWithTag("pref_ask_true").performScrollTo().performClick()
+        assertTrue(storeState.ask)
+
+        // Profile row actions: Picture cycles avatar, Colour cycles ink, Make Kids toggles flag
+        composeRule.onNodeWithTag("prof_avatar_guest").performScrollTo().performClick()
+        assertEquals("sun", storeState.profiles.first { it.id == "guest" }.avatar)
+
+        composeRule.onNodeWithTag("prof_ink_guest").performScrollTo().performClick()
+        assertEquals(2, storeState.profiles.first { it.id == "guest" }.ink)
+
+        composeRule.onNodeWithTag("prof_kids_guest").performScrollTo().performClick()
+        assertTrue(storeState.profiles.first { it.id == "guest" }.kids)
+
+        composeRule.onNodeWithTag("prof_rename_you").performScrollTo().performClick()
+        assertEquals("you", renamed)
+
+        composeRule.onNodeWithTag("prof_remove_guest").performScrollTo().performClick()
+        assertEquals("guest", profileRemoved)
+
+        composeRule.onNodeWithTag("prof_add").performScrollTo().performClick()
+        assertEquals(1, addedCount)
+
+        composeRule.onNodeWithTag("prof_pin").performScrollTo().performClick()
+        assertEquals(1, pinConfigured)
+
+        // When PIN is set, Remove PIN button appears and label updates to Change Kids PIN
+        composeRule.runOnIdle { storeState = storeState.copy(pin = "1234") }
+        composeRule.onNodeWithTag("prof_nopin").performScrollTo().performClick()
+        assertEquals(1, pinRemoved)
+
+        composeRule.onNodeWithTag("open_who_from_settings").performScrollTo().performClick()
+        assertEquals(1, whoOpened)
+    }
 }
