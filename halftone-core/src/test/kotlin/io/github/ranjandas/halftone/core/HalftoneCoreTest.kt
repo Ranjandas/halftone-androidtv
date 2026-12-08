@@ -1,10 +1,16 @@
 package io.github.ranjandas.halftone.core
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -328,5 +334,94 @@ class HalftoneCoreTest {
             }
         }
         assertEquals(listOf("Kodi", "VLC"), addable.map { it.label })
+    }
+
+    @Test
+    fun `exportSettings always emits Tizen envelope defaults and importSettings validates or migrates`() {
+        val raw = SettingsLogic.exportSettings(HalftoneStore(), "2026-12-08T00:00:00Z")
+        val root = Json.parseToJsonElement(raw).jsonObject
+        assertEquals(BACKUP_KIND, root["kind"]?.jsonPrimitive?.contentOrNull)
+        assertEquals(SETTINGS_VERSION, root["version"]?.jsonPrimitive?.intOrNull)
+        assertEquals("2026-12-08T00:00:00Z", root["exported"]?.jsonPrimitive?.contentOrNull)
+        val settingsObj = root["settings"]?.jsonObject
+        assertNotNull(settingsObj)
+        assertEquals(SETTINGS_VERSION, settingsObj?.get("v")?.jsonPrimitive?.intOrNull)
+        assertEquals("you", settingsObj?.get("cur")?.jsonPrimitive?.contentOrNull)
+        assertNotNull(settingsObj?.get("profiles"))
+
+        // Tizen v6 JSON containing extra Tizen-only fields such as "keys"
+        val tizenV6 = """
+            {
+              "kind": "halftone-settings",
+              "version": 6,
+              "exported": "2026-12-08T00:00:00.000Z",
+              "settings": {
+                "v": 6,
+                "cur": "guest",
+                "ask": true,
+                "profiles": [
+                  { "id": "you", "name": "You", "ink": 0, "kids": false, "avatar": "letter" },
+                  { "id": "guest", "name": "Guest", "ink": 1, "kids": false, "avatar": "sun" }
+                ],
+                "pin": "2468",
+                "place": { "name": "London", "lat": 51.51, "lon": -0.13 },
+                "calendar": "https://example.com/team.ics",
+                "keys": { "r": "theme", "g": "pattern" },
+                "data": {
+                  "guest": { "theme": "moss", "keys": { "b": "who" } }
+                }
+              }
+            }
+        """.trimIndent()
+        val importedV6 = SettingsLogic.importSettings(tizenV6)
+        assertEquals("guest", importedV6.cur)
+        assertTrue(importedV6.ask)
+        assertEquals("2468", importedV6.pin)
+        assertEquals("London", importedV6.place?.name)
+        assertEquals("https://example.com/team.ics", importedV6.calendar)
+        assertEquals("moss", importedV6.data["guest"]?.theme)
+
+        // Tizen v4 JSON without settings.v -> migrates city "London" and sets v = 6
+        val tizenV4 = """
+            {
+              "kind": "halftone-settings",
+              "version": 4,
+              "exported": "2025-05-01T00:00:00.000Z",
+              "settings": {
+                "cur": "you",
+                "profiles": [
+                  { "id": "you", "name": "You", "ink": 0 }
+                ],
+                "data": {
+                  "you": { "city": "London", "unit": "C" }
+                }
+              }
+            }
+        """.trimIndent()
+        val importedV4 = SettingsLogic.importSettings(tizenV4)
+        assertEquals(SETTINGS_VERSION, importedV4.v)
+        assertEquals("London", importedV4.place?.name)
+        assertEquals(51.51, importedV4.place?.lat ?: 0.0, 0.001)
+        assertEquals(-0.13, importedV4.place?.lon ?: 0.0, 0.001)
+        assertNull(importedV4.data["you"]?.city)
+
+        // Validation error cases match exact Tizen copy
+        val invalidCases = listOf(
+            "not json",
+            """{"version": 6, "settings": {}}""",
+            """{"kind": "other", "version": 6, "settings": {}}""",
+            """{"kind": "halftone-settings", "version": 6}""",
+        )
+        invalidCases.forEach { bad ->
+            val ex = assertThrows(IllegalArgumentException::class.java) {
+                SettingsLogic.importSettings(bad)
+            }
+            assertEquals("That file isn't a Halftone backup.", ex.message)
+        }
+
+        val newerEx = assertThrows(IllegalArgumentException::class.java) {
+            SettingsLogic.importSettings("""{"kind":"halftone-settings","version":99,"settings":{"v":99}}""")
+        }
+        assertEquals("That backup is from a newer Halftone. Update this TV first.", newerEx.message)
     }
 }

@@ -28,7 +28,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -108,6 +111,10 @@ fun SettingsOverlay(
     onConfigurePin: () -> Unit = {},
     onRemovePin: () -> Unit = {},
     onRemoveProfile: (ProfileInfo) -> Unit = {},
+    onOpenBackupQr: () -> Unit = {},
+    onBackupSaveFile: () -> Unit = {},
+    onBackupLoadFile: () -> Unit = {},
+    onBackupLoadLink: () -> Unit = {},
     onOpenHomeSettings: () -> Unit,
     onOpenDeviceSettings: () -> Unit,
     onFlash: () -> Unit,
@@ -970,7 +977,107 @@ fun SettingsOverlay(
                 }
             }
 
-            // 7. Try it out (non-persisted previews)
+            // 7. Back up and restore
+            var armedRestore by remember { mutableStateOf(false) }
+            LaunchedEffect(armedRestore) {
+                if (armedRestore) {
+                    delay(4000L)
+                    armedRestore = false
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Back up and restore", fontSize = 28.sp, color = palette.soft)
+                    Text(
+                        text = "Every profile and setting in one file, to keep or to copy to another TV. Loading one replaces everything here.",
+                        fontSize = 22.sp,
+                        color = palette.soft,
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    HalftoneFocusable(
+                        onClick = {
+                            armedRestore = false
+                            onOpenBackupQr()
+                        },
+                        cornerRadius = 999.dp,
+                        tinted = false,
+                        motionMode = motionMode,
+                        modifier = Modifier.testTag("backup_qr"),
+                    ) {
+                        Text(
+                            text = "Phone or computer (QR)",
+                            fontSize = 23.sp,
+                            color = palette.ink,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                        )
+                    }
+                    HalftoneFocusable(
+                        onClick = {
+                            armedRestore = false
+                            onBackupSaveFile()
+                        },
+                        cornerRadius = 999.dp,
+                        tinted = false,
+                        motionMode = motionMode,
+                        modifier = Modifier.testTag("backup_save_file"),
+                    ) {
+                        Text(
+                            text = "Save to file",
+                            fontSize = 23.sp,
+                            color = palette.ink,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                        )
+                    }
+                    HalftoneFocusable(
+                        onClick = {
+                            if (!armedRestore) {
+                                armedRestore = true
+                            } else {
+                                armedRestore = false
+                                onBackupLoadFile()
+                            }
+                        },
+                        cornerRadius = 999.dp,
+                        tinted = armedRestore,
+                        motionMode = motionMode,
+                        modifier = Modifier.testTag("backup_load_file"),
+                    ) {
+                        Text(
+                            text = if (armedRestore) {
+                                "Press OK again to replace all settings"
+                            } else {
+                                "Load from file"
+                            },
+                            fontSize = 23.sp,
+                            color = palette.ink,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                        )
+                    }
+                    HalftoneFocusable(
+                        onClick = {
+                            armedRestore = false
+                            onBackupLoadLink()
+                        },
+                        cornerRadius = 999.dp,
+                        tinted = false,
+                        motionMode = motionMode,
+                        modifier = Modifier.testTag("backup_load_link"),
+                    ) {
+                        Text(
+                            text = "Load from a web link",
+                            fontSize = 23.sp,
+                            color = palette.ink,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                        )
+                    }
+                }
+            }
+
+            // 8. Try it out (non-persisted previews)
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Try it out", fontSize = 28.sp, color = palette.soft)

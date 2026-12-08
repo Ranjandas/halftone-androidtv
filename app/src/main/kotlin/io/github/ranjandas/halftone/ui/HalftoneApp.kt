@@ -1,5 +1,7 @@
 package io.github.ranjandas.halftone.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,6 +21,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +36,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ranjandas.halftone.core.AddedApp
+import io.github.ranjandas.halftone.core.BACKUP_FILE
 import io.github.ranjandas.halftone.core.CalendarLogic
 import io.github.ranjandas.halftone.core.ClockAndEdition
 import io.github.ranjandas.halftone.core.DayPart
@@ -48,8 +52,10 @@ import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.core.SettingsLogic
 import io.github.ranjandas.halftone.core.WallpaperPattern
 import io.github.ranjandas.halftone.data.AppRepository
+import io.github.ranjandas.halftone.data.BackupRepository
 import io.github.ranjandas.halftone.data.CalendarRepository
 import io.github.ranjandas.halftone.data.DeviceInfoProvider
+import io.github.ranjandas.halftone.data.LanBackupServer
 import io.github.ranjandas.halftone.data.SettingsRepository
 import io.github.ranjandas.halftone.data.TvInputRepository
 import io.github.ranjandas.halftone.data.WeatherRepository
@@ -57,6 +63,7 @@ import io.github.ranjandas.halftone.ui.home.HomeScreen
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
 import io.github.ranjandas.halftone.ui.overlays.AddAppsOverlay
 import io.github.ranjandas.halftone.ui.overlays.AmbientOverlay
+import io.github.ranjandas.halftone.ui.overlays.BackupCompanionOverlay
 import io.github.ranjandas.halftone.ui.overlays.CalendarLinkOverlay
 import io.github.ranjandas.halftone.ui.overlays.PinPadOverlay
 import io.github.ranjandas.halftone.ui.overlays.PinnedAppsOverlay
@@ -70,9 +77,12 @@ import io.github.ranjandas.halftone.ui.wallpaper.EInkFlashOverlay
 import io.github.ranjandas.halftone.ui.wallpaper.HalftoneWallpaper
 import io.github.ranjandas.halftone.ui.wallpaper.WallpaperRendererKind
 import io.github.ranjandas.halftone.ui.wallpaper.WallpaperState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
@@ -87,6 +97,7 @@ enum class ActiveLayer {
     ADD_APP,
     PINNED_APPS,
     AMBIENT,
+    BACKUP_QR,
 }
 
 private data class PinPromptState(
@@ -113,6 +124,7 @@ fun HalftoneApp(
     weatherRepository: WeatherRepository? = null,
     calendarRepository: CalendarRepository? = null,
     tvInputRepository: TvInputRepository? = null,
+    backupRepository: BackupRepository? = null,
     rendererOverride: WallpaperRendererKind? = null,
 ) {
     val context = LocalContext.current
@@ -125,9 +137,13 @@ fun HalftoneApp(
     val resolvedTvInputRepo = remember(tvInputRepository, context) {
         tvInputRepository ?: TvInputRepository(context)
     }
+    val resolvedBackupRepo = remember(backupRepository, context) {
+        backupRepository ?: BackupRepository(context)
+    }
 
     val loadedStore by settingsRepository.storeFlow.collectAsState(initial = null as HalftoneStore?)
     val store = loadedStore ?: HalftoneStore()
+    val currentStoreState by rememberUpdatedState(store)
     val installedApps by appRepository.installedApps.collectAsState()
     val tvInputs by resolvedTvInputRepo.inputs.collectAsState()
     val weatherState by resolvedWeatherRepo.state.collectAsState()
@@ -198,6 +214,10 @@ fun HalftoneApp(
 
     var pinPrompt by remember { mutableStateOf<PinPromptState?>(null) }
     var textPrompt by remember { mutableStateOf<TextPromptState?>(null) }
+    var textPromptMessage by remember { mutableStateOf<String?>(null) }
+    var lanSessionUrl by remember { mutableStateOf<String?>(null) }
+    var lanSessionStatus by remember { mutableStateOf<String?>(null) }
+    var lanSessionError by remember { mutableStateOf<String?>(null) }
     var promptSeq by remember { mutableIntStateOf(0) }
     var movingTile by remember { mutableStateOf<String?>(null) }
     var previewPart by remember { mutableStateOf<DayPart?>(null) }
@@ -224,6 +244,98 @@ fun HalftoneApp(
         toastJob = scope.launch {
             delay(durationMs)
             toastMessage = null
+        }
+    }
+
+    suspend fun applyImportedStore(next: HalftoneStore) {
+        val nextPlace = next.place ?: SettingsLogic.DEFAULT_PLACE
+        settingsRepository.updateStore { next }
+        resolvedWeatherRepo.clearForPlaceChange(nextPlace)
+        resolvedCalendarRepo.clearCache()
+        withContext(Dispatchers.Main) {
+            flashNonce++
+            textPrompt = null
+            textPromptMessage = null
+            activeLayer = ActiveLayer.SETTINGS
+            val count = next.profiles.size
+            showToast("Settings loaded: $count profile${if (count == 1) "" else "s"}", 2600L)
+        }
+        scope.launch {
+            resolvedWeatherRepo.refreshIfNeeded(nextPlace, force = true)
+            if (!next.calendar.isNullOrBlank()) {
+                resolvedCalendarRepo.refreshIfNeeded(next.calendar, force = true)
+            }
+        }
+    }
+
+    val createBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val res = withContext(Dispatchers.IO) {
+                    resolvedBackupRepo.writeToUri(uri, currentStoreState)
+                }
+                res.fold(
+                    onSuccess = { showToast("Saved $BACKUP_FILE", 2600L) },
+                    onFailure = { showToast("Couldn't save backup file", 2600L) },
+                )
+            }
+        }
+    }
+
+    val openBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val res = withContext(Dispatchers.IO) {
+                    resolvedBackupRepo.readFromUri(uri)
+                }
+                res.fold(
+                    onSuccess = { loaded -> applyImportedStore(loaded) },
+                    onFailure = { err -> showToast(err.message ?: "Couldn't read backup file", 3000L) },
+                )
+            }
+        }
+    }
+
+    DisposableEffect(activeLayer == ActiveLayer.BACKUP_QR) {
+        if (activeLayer != ActiveLayer.BACKUP_QR) {
+            return@DisposableEffect onDispose {}
+        }
+        val server = LanBackupServer()
+        val started = server.start(
+            exportProvider = {
+                resolvedBackupRepo.exportJson(currentStoreState)
+            },
+            onImportJson = { rawJson ->
+                val parsed = resolvedBackupRepo.parseBackup(rawJson).getOrElse { err ->
+                    return@start Result.failure(err)
+                }
+                runBlocking {
+                    applyImportedStore(parsed)
+                }
+                Result.success(parsed.profiles.size)
+            },
+        )
+        started.fold(
+            onSuccess = { info ->
+                lanSessionUrl = info.url
+                lanSessionStatus = null
+                lanSessionError = null
+            },
+            onFailure = { err ->
+                lanSessionUrl = null
+                lanSessionStatus = null
+                lanSessionError = err.message ?: "Connect this TV to Wi-Fi or Ethernet first"
+            },
+        )
+        onDispose {
+            server.stop()
+            lanSessionUrl = null
+            lanSessionStatus = null
+            lanSessionError = null
         }
     }
 
@@ -472,13 +584,15 @@ fun HalftoneApp(
                         }
                         activeLayer == ActiveLayer.TEXT_PROMPT -> {
                             textPrompt = null
+                            textPromptMessage = null
                             activeLayer = ActiveLayer.SETTINGS
                             true
                         }
                         activeLayer == ActiveLayer.PLACE ||
                             activeLayer == ActiveLayer.CALENDAR ||
                             activeLayer == ActiveLayer.ADD_APP ||
-                            activeLayer == ActiveLayer.PINNED_APPS -> {
+                            activeLayer == ActiveLayer.PINNED_APPS ||
+                            activeLayer == ActiveLayer.BACKUP_QR -> {
                             activeLayer = ActiveLayer.SETTINGS
                             true
                         }
@@ -715,6 +829,64 @@ fun HalftoneApp(
                     }
                     showToast("${target.name} removed")
                 },
+                onOpenBackupQr = { activeLayer = ActiveLayer.BACKUP_QR },
+                onBackupSaveFile = {
+                    val launched = runCatching { createBackupLauncher.launch(BACKUP_FILE) }.isSuccess
+                    if (!launched) {
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                resolvedBackupRepo.saveToFallbackFile(currentStoreState)
+                            }
+                            res.fold(
+                                onSuccess = { file -> showToast("Saved ${file.name} to app folder", 2600L) },
+                                onFailure = { showToast("Couldn't save backup file", 2600L) },
+                            )
+                        }
+                    }
+                },
+                onBackupLoadFile = {
+                    val launched = runCatching {
+                        openBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    }.isSuccess
+                    if (!launched) {
+                        scope.launch {
+                            val res = withContext(Dispatchers.IO) {
+                                resolvedBackupRepo.loadFromFallbackFile()
+                            }
+                            res.fold(
+                                onSuccess = { loaded -> applyImportedStore(loaded) },
+                                onFailure = { err -> showToast(err.message ?: "Couldn't read backup file", 3000L) },
+                            )
+                        }
+                    }
+                },
+                onBackupLoadLink = {
+                    textPromptMessage = null
+                    textPrompt = TextPromptState(
+                        title = "Load from a web link",
+                        initialValue = "",
+                        placeholder = "https://…/halftone-settings.json",
+                        maxLength = 512,
+                    ) { raw ->
+                        val url = resolvedBackupRepo.normalizeBackupUrl(raw)
+                        if (url.isEmpty()) {
+                            "That doesn't look like a web link."
+                        } else {
+                            textPromptMessage = "Loading…"
+                            scope.launch {
+                                val res = resolvedBackupRepo.fetchFromLink(url)
+                                res.fold(
+                                    onSuccess = { loaded -> applyImportedStore(loaded) },
+                                    onFailure = { err ->
+                                        textPromptMessage = err.message ?: "Couldn't download that link."
+                                    },
+                                )
+                            }
+                            null
+                        }
+                    }
+                    activeLayer = ActiveLayer.TEXT_PROMPT
+                },
                 onOpenHomeSettings = {
                     if (!DeviceInfoProvider.openHomeSettings(context)) {
                         showToast("Couldn't open Home app settings")
@@ -818,12 +990,25 @@ fun HalftoneApp(
                 initialValue = currentTextPrompt.initialValue,
                 placeholder = currentTextPrompt.placeholder,
                 maxLength = currentTextPrompt.maxLength,
+                externalMessage = textPromptMessage,
+                onTextChanged = { textPromptMessage = null },
                 motionMode = motionMode,
                 onSubmit = currentTextPrompt.onSubmit,
                 onCancel = {
                     textPrompt = null
+                    textPromptMessage = null
                     activeLayer = ActiveLayer.SETTINGS
                 },
+            )
+        }
+
+        if (activeLayer == ActiveLayer.BACKUP_QR) {
+            BackupCompanionOverlay(
+                sessionUrl = lanSessionUrl,
+                statusMessage = lanSessionStatus,
+                errorMessage = lanSessionError,
+                motionMode = motionMode,
+                onClose = { activeLayer = ActiveLayer.SETTINGS },
             )
         }
 

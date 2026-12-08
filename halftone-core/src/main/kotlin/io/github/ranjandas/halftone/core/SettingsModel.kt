@@ -3,6 +3,11 @@ package io.github.ranjandas.halftone.core
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -145,8 +150,8 @@ data class HalftoneStore(
 
 @Serializable
 data class HalftoneBackupFile(
-    val kind: String = BACKUP_KIND,
-    val version: Int = SETTINGS_VERSION,
+    val kind: String = "",
+    val version: Int = 0,
     val exported: String = "",
     val settings: HalftoneStore,
 )
@@ -178,6 +183,13 @@ object SettingsLogic {
     val json: Json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = false
+        explicitNulls = false
+        prettyPrint = true
+    }
+
+    private val backupExportJson: Json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
         explicitNulls = false
         prettyPrint = true
     }
@@ -454,19 +466,32 @@ object SettingsLogic {
     fun encodeStore(store: HalftoneStore): String = json.encodeToString(store)
 
     fun exportSettings(store: HalftoneStore, exportedIso: String): String =
-        json.encodeToString(HalftoneBackupFile(exported = exportedIso, settings = store))
+        backupExportJson.encodeToString(
+            HalftoneBackupFile(
+                kind = BACKUP_KIND,
+                version = SETTINGS_VERSION,
+                exported = exportedIso,
+                settings = store,
+            ),
+        )
 
     fun importSettings(rawJson: String): HalftoneStore {
-        val backup = runCatching { json.decodeFromString<HalftoneBackupFile>(rawJson) }
-            .getOrElse { throw IllegalArgumentException("That file isn't a Halftone backup.", it) }
-        if (backup.kind != BACKUP_KIND) {
+        val root = runCatching { json.parseToJsonElement(rawJson) as? JsonObject }.getOrNull()
+            ?: throw IllegalArgumentException("That file isn't a Halftone backup.")
+        if (root["kind"]?.jsonPrimitive?.contentOrNull != BACKUP_KIND) {
             throw IllegalArgumentException("That file isn't a Halftone backup.")
         }
-        val version = maxOf(backup.settings.v, backup.version)
+        val settingsObj = root["settings"] as? JsonObject
+            ?: throw IllegalArgumentException("That file isn't a Halftone backup.")
+        val version = settingsObj["v"]?.jsonPrimitive?.intOrNull
+            ?: root["version"]?.jsonPrimitive?.intOrNull
+            ?: SETTINGS_VERSION
         if (version > SETTINGS_VERSION) {
             throw IllegalArgumentException("That backup is from a newer Halftone. Update this TV first.")
         }
-        return normalizeStore(backup.settings.copy(v = version))
+        val decoded = runCatching { json.decodeFromJsonElement<HalftoneStore>(settingsObj) }
+            .getOrElse { throw IllegalArgumentException("That file isn't a Halftone backup.", it) }
+        return normalizeStore(decoded.copy(v = version))
     }
 
     /** Scroll offset keeping a focused element within [margin] of the logical 1080p viewport. */
