@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Check version.properties is valid
+        run: |
+          grep -qE '^VERSION_NAME=[0-9]+\.[0-9]+\.[0-9]+$' version.properties
+          grep -qE '^VERSION_CODE=[0-9]+$' version.properties
+
+      - name: Run unit tests, Android lint, and debug APK build
+        run: ./gradlew --no-daemon :halftone-core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ci-reports
+          path: |
+            halftone-core/build/reports/
+            app/build/reports/
+          retention-days: 7
