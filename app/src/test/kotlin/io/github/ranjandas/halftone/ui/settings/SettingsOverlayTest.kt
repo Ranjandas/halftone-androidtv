@@ -1,0 +1,141 @@
+package io.github.ranjandas.halftone.ui.settings
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import io.github.ranjandas.halftone.core.DayPart
+import io.github.ranjandas.halftone.core.HalftoneStore
+import io.github.ranjandas.halftone.core.HalftoneThemes
+import io.github.ranjandas.halftone.core.ProfileInfo
+import io.github.ranjandas.halftone.core.ProfileSettings
+import io.github.ranjandas.halftone.data.AppAboutInfo
+import io.github.ranjandas.halftone.ui.theme.HalftoneColors
+import io.github.ranjandas.halftone.ui.theme.TvStageLayout
+import io.github.ranjandas.halftone.ui.wallpaper.WallpaperRendererKind
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w1920dp-h1080dp-land-mdpi")
+class SettingsOverlayTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun `updates themes, patterns, toggles, prefs, previews and displays About Halftone`() {
+        var settingsState by mutableStateOf(
+            ProfileSettings(hidden = listOf("Plex")),
+        )
+        var previewPart by mutableStateOf<DayPart?>(null)
+        var previewLate by mutableStateOf(false)
+        var flashCount by mutableIntStateOf(0)
+        var homeSettingsOpened = 0
+        var deviceSettingsOpened = 0
+        var closedCount = 0
+
+        val about = AppAboutInfo(
+            versionName = "0.1.0",
+            versionCode = 1,
+            buildDate = "2026-12-08",
+            buildTimestamp = "2026-12-08T09:00:00Z",
+            gitSha = "abc1234",
+            buildType = "Debug",
+            isDefaultHomeLauncher = false,
+            deviceModel = "Google Chromecast",
+            androidVersion = "13",
+            apiLevel = 33,
+            displayResolution = "1920×1080",
+            refreshRateHz = 60,
+            rendererKind = WallpaperRendererKind.AGSL_SHADER,
+            repoUrl = "https://github.com/Ranjandas/halftone-androidtv",
+            guideUrl = "https://ranjandas.github.io/halftone-androidtv/guide.html",
+        )
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                SettingsOverlay(
+                    store = HalftoneStore(),
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    settings = settingsState,
+                    aboutInfo = about,
+                    previewPart = previewPart,
+                    previewLate = previewLate,
+                    onUpdateSettings = { transform -> settingsState = transform(settingsState) },
+                    onResetProfile = { settingsState = ProfileSettings() },
+                    onPreviewPartChange = { previewPart = it },
+                    onPreviewLateChange = { previewLate = it },
+                    onOpenHomeSettings = { homeSettingsOpened++ },
+                    onOpenDeviceSettings = { deviceSettingsOpened++ },
+                    onFlash = { flashCount++ },
+                    onToast = {},
+                    onClose = { closedCount++ },
+                )
+            }
+        }
+
+        // Theme selection
+        composeRule.onNodeWithTag("theme_moss").performScrollTo().performClick()
+        assertEquals("moss", settingsState.theme)
+        assertTrue(flashCount >= 1)
+
+        // Day-part theme switches theme back to auto
+        composeRule.onNodeWithTag("daypart_dawn_kraft").performScrollTo().performClick()
+        assertEquals("auto", settingsState.theme)
+        assertEquals("kraft", settingsState.dayThemes["dawn"])
+
+        // Pattern selection
+        composeRule.onNodeWithTag("pattern_hatch").performScrollTo().performClick()
+        assertEquals("hatch", settingsState.pattern)
+
+        // Home toggle
+        composeRule.onNodeWithTag("toggle_weather").performScrollTo().performClick()
+        assertFalse(settingsState.show["weather"] == true)
+
+        // Preferences + unhide + Android settings
+        composeRule.onNodeWithTag("pref_unit_F").performScrollTo().performClick()
+        assertEquals("F", settingsState.unit)
+
+        composeRule.onNodeWithTag("pref_motion_eink").performScrollTo().performClick()
+        assertEquals("eink", settingsState.motion)
+
+        composeRule.onNodeWithTag("unhide_apps").performScrollTo().performClick()
+        assertTrue(settingsState.hidden.isEmpty())
+
+        composeRule.onNodeWithTag("open_android_settings").performScrollTo().performClick()
+        assertEquals(1, deviceSettingsOpened)
+
+        // Preview controls
+        composeRule.onNodeWithTag("prev_part_night").performScrollTo().performClick()
+        assertEquals(DayPart.NIGHT, previewPart)
+        composeRule.onNodeWithTag("prev_late_true").performScrollTo().performClick()
+        assertTrue(previewLate)
+
+        // About Halftone assertions
+        composeRule.onNodeWithTag("about_build_card").performScrollTo().assertExists()
+        composeRule.onNodeWithText("v0.1.0 (1)").assertExists()
+        composeRule.onNodeWithText("2026-12-08").assertExists()
+        composeRule.onNodeWithText("abc1234").assertExists()
+        composeRule.onNodeWithText("Not set as default").assertExists()
+        composeRule.onNodeWithTag("about_qr_code").performScrollTo().assertExists()
+
+        composeRule.onNodeWithTag("open_home_settings").performScrollTo().performClick()
+        assertEquals(1, homeSettingsOpened)
+
+        composeRule.onNodeWithTag("settings_done").performScrollTo().performClick()
+        assertEquals(1, closedCount)
+    }
+}

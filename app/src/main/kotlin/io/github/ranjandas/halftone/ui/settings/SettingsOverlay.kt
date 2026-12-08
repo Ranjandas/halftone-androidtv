@@ -1,0 +1,1076 @@
+package io.github.ranjandas.halftone.ui.settings
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.ranjandas.halftone.core.ClockAndEdition
+import io.github.ranjandas.halftone.core.DayPart
+import io.github.ranjandas.halftone.core.DayPartCalculator
+import io.github.ranjandas.halftone.core.HalftoneStore
+import io.github.ranjandas.halftone.core.HalftoneTheme
+import io.github.ranjandas.halftone.core.HalftoneThemes
+import io.github.ranjandas.halftone.core.HomeSection
+import io.github.ranjandas.halftone.core.IconStyle
+import io.github.ranjandas.halftone.core.MotionMode
+import io.github.ranjandas.halftone.core.PatternResolver
+import io.github.ranjandas.halftone.core.PatternSize
+import io.github.ranjandas.halftone.core.ProfileInfo
+import io.github.ranjandas.halftone.core.ProfileSettings
+import io.github.ranjandas.halftone.core.SettingsLogic
+import io.github.ranjandas.halftone.core.WallpaperPattern
+import io.github.ranjandas.halftone.core.colorMix
+import io.github.ranjandas.halftone.core.withAlpha
+import io.github.ranjandas.halftone.data.AppAboutInfo
+import io.github.ranjandas.halftone.ui.components.HalftoneFocusable
+import io.github.ranjandas.halftone.ui.components.QrCodeView
+import io.github.ranjandas.halftone.ui.theme.HalftoneTypography
+import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
+import kotlin.math.hypot
+
+@Composable
+fun SettingsOverlay(
+    store: HalftoneStore,
+    profile: ProfileInfo,
+    settings: ProfileSettings,
+    aboutInfo: AppAboutInfo,
+    previewPart: DayPart?,
+    previewLate: Boolean,
+    onUpdateSettings: ((ProfileSettings) -> ProfileSettings) -> Unit,
+    onResetProfile: () -> Unit,
+    onPreviewPartChange: (DayPart?) -> Unit,
+    onPreviewLateChange: (Boolean) -> Unit,
+    onOpenHomeSettings: () -> Unit,
+    onOpenDeviceSettings: () -> Unit,
+    onFlash: () -> Unit,
+    onToast: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalHalftonePalette.current
+    val motionMode = MotionMode.byId(settings.motion)
+    val initialFocusRequester = remember { FocusRequester() }
+    val placeName = store.place?.name ?: SettingsLogic.DEFAULT_PLACE.name
+
+    LaunchedEffect(Unit) {
+        runCatching { initialFocusRequester.requestFocus() }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.dim)
+            .padding(vertical = 56.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .width(1560.dp)
+                .clip(RoundedCornerShape(32.dp))
+                .background(palette.paper)
+                .border(2.dp, palette.rule, RoundedCornerShape(32.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(48.dp)
+                .testTag("settings_panel"),
+            verticalArrangement = Arrangement.spacedBy(40.dp),
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    Text(
+                        text = "Settings",
+                        fontFamily = HalftoneTypography.Literata,
+                        fontSize = 60.sp,
+                        color = palette.ink,
+                    )
+                    Text(
+                        text = "for ${profile.name}",
+                        fontSize = 28.sp,
+                        color = palette.soft,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    HalftoneFocusable(
+                        onClick = {
+                            onResetProfile()
+                            onFlash()
+                            onToast("Reset ${profile.name} to defaults")
+                        },
+                        cornerRadius = 999.dp,
+                        tinted = false,
+                        motionMode = motionMode,
+                        modifier = Modifier.testTag("settings_reset"),
+                    ) {
+                        Text(
+                            text = "Reset this profile",
+                            fontSize = 26.sp,
+                            color = palette.ink,
+                            modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
+                        )
+                    }
+
+                    HalftoneFocusable(
+                        onClick = onClose,
+                        fillOverride = palette.ink,
+                        contentColorOverride = palette.paper,
+                        cornerRadius = 999.dp,
+                        motionMode = motionMode,
+                        modifier = Modifier.testTag("settings_done"),
+                    ) {
+                        Text(
+                            text = "Done",
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 36.dp, vertical = 16.dp),
+                        )
+                    }
+                }
+            }
+
+            // 1. Theme (7 cards: Follows the day + 6 themes)
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text("Theme", fontSize = 28.sp, color = palette.soft)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    val autoSelected = settings.theme == "auto"
+                    HalftoneFocusable(
+                        onClick = {
+                            onUpdateSettings { it.copy(theme = "auto") }
+                            onFlash()
+                        },
+                        cornerRadius = 22.dp,
+                        tinted = autoSelected,
+                        selected = autoSelected,
+                        motionMode = motionMode,
+                        modifier = Modifier
+                            .weight(1f)
+                            .then(if (autoSelected) Modifier.focusRequester(initialFocusRequester) else Modifier)
+                            .testTag("theme_auto"),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            FollowsDaySwatch(dayThemes = settings.dayThemes)
+                            Text(
+                                text = "Follows the day",
+                                fontSize = 24.sp,
+                                color = palette.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                            )
+                        }
+                    }
+
+                    HalftoneThemes.ALL.forEach { theme ->
+                        val isSelected = settings.theme == theme.id
+                        HalftoneFocusable(
+                            onClick = {
+                                onUpdateSettings { it.copy(theme = theme.id) }
+                                onFlash()
+                            },
+                            accentColor = Color(theme.processArgb(0)),
+                            cornerRadius = 22.dp,
+                            tinted = isSelected,
+                            selected = isSelected,
+                            motionMode = motionMode,
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(if (isSelected) Modifier.focusRequester(initialFocusRequester) else Modifier)
+                                .testTag("theme_${theme.id}"),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                ThemeSwatchPreview(theme = theme)
+                                Text(
+                                    text = theme.name,
+                                    fontSize = 24.sp,
+                                    color = palette.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Follows the day
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Follows the day", fontSize = 28.sp, color = palette.soft)
+                    Text(
+                        text = "Fixed times until live weather loads in Milestone 2 (default location: $placeName)",
+                        fontSize = 22.sp,
+                        color = palette.soft,
+                    )
+                }
+
+                val bounds = DayPartCalculator.dayPartBounds(null)
+                val rows = DayPart.entries.chunked(2)
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    rows.forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(56.dp),
+                        ) {
+                            pair.forEach { part ->
+                                val chosenThemeId = settings.dayThemes[part.key] ?: part.defaultThemeId
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "${part.label} · from ${ClockAndEdition.formatClockMinutes(bounds[part], settings.h24)}",
+                                        fontSize = 24.sp,
+                                        color = palette.ink,
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        HalftoneThemes.ALL.forEach { t ->
+                                            val pressed = chosenThemeId == t.id
+                                            HalftoneFocusable(
+                                                onClick = {
+                                                    onUpdateSettings {
+                                                        it.copy(
+                                                            theme = "auto",
+                                                            dayThemes = it.dayThemes + (part.key to t.id),
+                                                        )
+                                                    }
+                                                    onFlash()
+                                                },
+                                                fillOverride = Color(t.paperArgb),
+                                                accentColor = Color(t.processArgb(0)),
+                                                cornerRadius = 14.dp,
+                                                selected = pressed,
+                                                motionMode = motionMode,
+                                                modifier = Modifier
+                                                    .size(width = 58.dp, height = 50.dp)
+                                                    .testTag("daypart_${part.key}_${t.id}"),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(22.dp)
+                                                        .clip(CircleShape)
+                                                        .background(Color(t.processArgb(0)))
+                                                        .border(2.dp, Color(t.inkArgb), CircleShape),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Wallpaper pattern (8 cards)
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("Wallpaper pattern", fontSize = 28.sp, color = palette.soft)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    WallpaperPattern.entries.forEach { pat ->
+                        val isSelected = settings.pattern == pat.id
+                        val resolved = PatternResolver.resolvePattern(
+                            choice = pat,
+                            weatherIcon = "sun",
+                            baseRotationDeg = pat.defaultRotationDeg,
+                            isDay = true,
+                        )
+                        HalftoneFocusable(
+                            onClick = {
+                                onUpdateSettings { it.copy(pattern = pat.id) }
+                                onFlash()
+                            },
+                            cornerRadius = 18.dp,
+                            tinted = isSelected,
+                            selected = isSelected,
+                            motionMode = motionMode,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("pattern_${pat.id}"),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                PatternMiniPreview(
+                                    pattern = resolved.pattern,
+                                    rotationDeg = resolved.rotationDeg,
+                                )
+                                Text(
+                                    text = pat.label,
+                                    fontSize = 22.sp,
+                                    color = palette.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Show on home screen (4-column grid of toggle switches)
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text("Show on home screen", fontSize = 28.sp, color = palette.soft)
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    HomeSection.entries.chunked(4).forEachIndexed { rowIdx, rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            rowItems.forEachIndexed { colIdx, sec ->
+                                val isOn = settings.show[sec.key] != false
+                                val hi = palette.processColor(rowIdx * 4 + colIdx)
+                                HalftoneFocusable(
+                                    onClick = {
+                                        onUpdateSettings { s ->
+                                            s.copy(show = s.show + (sec.key to !isOn))
+                                        }
+                                    },
+                                    accentColor = hi,
+                                    cornerRadius = 22.dp,
+                                    tinted = false,
+                                    motionMode = motionMode,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("toggle_${sec.key}"),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = sec.label,
+                                            fontSize = 24.sp,
+                                            color = palette.ink,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                        Spacer(Modifier.width(12.dp))
+                                        HalftoneTogglePill(checked = isOn, motionMode = motionMode)
+                                    }
+                                }
+                            }
+                            repeat(4 - rowItems.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5. Preferences (2-column grid)
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Text("Preferences", fontSize = 28.sp, color = palette.soft)
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    PreferencePairRow(
+                        left = {
+                            SegmentedPrefRow(
+                                label = "Wallpaper motion",
+                                options = MotionMode.entries.map { it.id to it.label },
+                                currentValue = settings.motion,
+                                testPrefix = "pref_motion",
+                                motionMode = motionMode,
+                                onSelect = { valId -> onUpdateSettings { it.copy(motion = valId) } },
+                            )
+                        },
+                        right = {
+                            SegmentedPrefRow(
+                                label = "Pattern size",
+                                options = PatternSize.entries.map { it.id to it.label },
+                                currentValue = settings.psize,
+                                testPrefix = "pref_psize",
+                                motionMode = motionMode,
+                                onSelect = { valId -> onUpdateSettings { it.copy(psize = valId) } },
+                            )
+                        },
+                    )
+                    PreferencePairRow(
+                        left = {
+                            SegmentedPrefRow(
+                                label = "Clock",
+                                options = listOf("false" to "12-hour", "true" to "24-hour"),
+                                currentValue = settings.h24.toString(),
+                                testPrefix = "pref_h24",
+                                motionMode = motionMode,
+                                onSelect = { valId -> onUpdateSettings { it.copy(h24 = valId == "true") } },
+                            )
+                        },
+                        right = {
+                            SegmentedPrefRow(
+                                label = "Temperature",
+                                options = listOf("C" to "°C", "F" to "°F"),
+                                currentValue = settings.unit,
+                                testPrefix = "pref_unit",
+                                motionMode = motionMode,
+                                onSelect = { valId -> onUpdateSettings { it.copy(unit = valId) } },
+                            )
+                        },
+                    )
+                    PreferencePairRow(
+                        left = {
+                            SegmentedPrefRow(
+                                label = "App icons",
+                                options = IconStyle.entries.map { it.id to it.label },
+                                currentValue = settings.icons,
+                                testPrefix = "pref_icons",
+                                motionMode = motionMode,
+                                onSelect = { valId -> onUpdateSettings { it.copy(icons = valId) } },
+                            )
+                        },
+                        right = {
+                            SegmentedPrefRow(
+                                label = "Back on Home",
+                                options = listOf("false" to "Stay", "true" to "Ambient"),
+                                currentValue = settings.backStartsAmbient.toString(),
+                                testPrefix = "pref_back_ambient",
+                                motionMode = motionMode,
+                                onSelect = { valId ->
+                                    onUpdateSettings { it.copy(backStartsAmbient = valId == "true") }
+                                },
+                            )
+                        },
+                    )
+                    PreferencePairRow(
+                        left = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Hidden apps", fontSize = 26.sp, color = palette.ink)
+                                if (settings.hidden.isNotEmpty()) {
+                                    HalftoneFocusable(
+                                        onClick = {
+                                            val count = settings.hidden.size
+                                            onUpdateSettings { it.copy(hidden = emptyList()) }
+                                            onToast("Restored $count hidden app${if (count == 1) "" else "s"}")
+                                        },
+                                        cornerRadius = 999.dp,
+                                        tinted = false,
+                                        motionMode = motionMode,
+                                        modifier = Modifier.testTag("unhide_apps"),
+                                    ) {
+                                        Text(
+                                            text = "Show ${settings.hidden.size} hidden",
+                                            fontSize = 23.sp,
+                                            color = palette.ink,
+                                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                        )
+                                    }
+                                } else {
+                                    Text(
+                                        text = "None hidden",
+                                        fontSize = 23.sp,
+                                        color = palette.soft,
+                                        modifier = Modifier.testTag("none_hidden"),
+                                    )
+                                }
+                            }
+                        },
+                        right = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Device", fontSize = 26.sp, color = palette.ink)
+                                HalftoneFocusable(
+                                    onClick = onOpenDeviceSettings,
+                                    cornerRadius = 999.dp,
+                                    tinted = false,
+                                    motionMode = motionMode,
+                                    modifier = Modifier.testTag("open_android_settings"),
+                                ) {
+                                    Text(
+                                        text = "Android TV settings",
+                                        fontSize = 23.sp,
+                                        color = palette.ink,
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+
+            // 6. Try it out (non-persisted previews)
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Try it out", fontSize = 28.sp, color = palette.soft)
+                    Text("Preview controls. They are not saved.", fontSize = 22.sp, color = palette.soft)
+                }
+                PreferencePairRow(
+                    left = {
+                        SegmentedPrefRow(
+                            label = "Time of day",
+                            options = listOf(
+                                "live" to "Live",
+                                "dawn" to "Dawn",
+                                "day" to "Day",
+                                "golden" to "Golden",
+                                "night" to "Night",
+                            ),
+                            currentValue = previewPart?.key ?: "live",
+                            testPrefix = "prev_part",
+                            motionMode = motionMode,
+                            onSelect = { key ->
+                                onPreviewPartChange(if (key == "live") null else DayPart.byKey(key))
+                                onFlash()
+                            },
+                        )
+                    },
+                    right = {
+                        SegmentedPrefRow(
+                            label = "Session length",
+                            options = listOf("false" to "Live", "true" to "Past the reminder"),
+                            currentValue = previewLate.toString(),
+                            testPrefix = "prev_late",
+                            motionMode = motionMode,
+                            onSelect = { v -> onPreviewLateChange(v == "true") },
+                        )
+                    },
+                )
+            }
+
+            // 7. About Halftone
+            AboutHalftoneSection(
+                aboutInfo = aboutInfo,
+                motionMode = motionMode,
+                onOpenHomeSettings = onOpenHomeSettings,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AboutHalftoneSection(
+    aboutInfo: AppAboutInfo,
+    motionMode: MotionMode,
+    onOpenHomeSettings: () -> Unit,
+) {
+    val palette = LocalHalftonePalette.current
+
+    Column(
+        modifier = Modifier.testTag("about_section"),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("About Halftone", fontSize = 28.sp, color = palette.soft)
+            Text(
+                text = "Version, build date, launcher status, hardware renderer, and privacy summary.",
+                fontSize = 22.sp,
+                color = palette.soft,
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            // Card 1: Build info
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(palette.card)
+                    .border(2.dp, palette.rule, RoundedCornerShape(24.dp))
+                    .padding(28.dp)
+                    .testTag("about_build_card"),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    text = "Build info",
+                    fontFamily = HalftoneTypography.Literata,
+                    fontSize = 30.sp,
+                    color = palette.ink,
+                )
+                AboutInfoRow("Version", "v${aboutInfo.versionName} (${aboutInfo.versionCode})")
+                AboutInfoRow("Build date", aboutInfo.buildDate)
+                AboutInfoRow("Timestamp", aboutInfo.buildTimestamp)
+                AboutInfoRow("Git commit", aboutInfo.gitSha)
+                AboutInfoRow("Build type", aboutInfo.buildType)
+            }
+
+            // Card 2: Device & launcher status
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(palette.card)
+                    .border(2.dp, palette.rule, RoundedCornerShape(24.dp))
+                    .padding(28.dp)
+                    .testTag("about_device_card"),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Device & launcher",
+                        fontFamily = HalftoneTypography.Literata,
+                        fontSize = 30.sp,
+                        color = palette.ink,
+                    )
+                    HalftoneFocusable(
+                        onClick = onOpenHomeSettings,
+                        cornerRadius = 999.dp,
+                        tinted = true,
+                        motionMode = motionMode,
+                        modifier = Modifier.testTag("open_home_settings"),
+                    ) {
+                        Text(
+                            text = "Home app settings",
+                            fontSize = 20.sp,
+                            color = palette.ink,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+                AboutInfoRow(
+                    "Default Home",
+                    if (aboutInfo.isDefaultHomeLauncher) "Active default launcher" else "Not set as default",
+                )
+                AboutInfoRow("Device", aboutInfo.deviceModel)
+                AboutInfoRow("Android TV", "Android ${aboutInfo.androidVersion} (API ${aboutInfo.apiLevel})")
+                AboutInfoRow("Display", "${aboutInfo.displayResolution} @ ${aboutInfo.refreshRateHz} Hz")
+                AboutInfoRow("Wallpaper GPU", aboutInfo.rendererKind.displayName)
+            }
+        }
+
+        // Card 3: Privacy, credits & QR guide
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(palette.card)
+                .border(2.dp, palette.rule, RoundedCornerShape(24.dp))
+                .padding(28.dp)
+                .testTag("about_privacy_card"),
+            horizontalArrangement = Arrangement.spacedBy(32.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Privacy, credits & user guide",
+                    fontFamily = HalftoneTypography.Literata,
+                    fontSize = 30.sp,
+                    color = palette.ink,
+                )
+                Text(
+                    text = "All settings stay on this TV. Literata and Figtree fonts ship offline under the SIL Open Font License. Zero ads, zero tracking, and zero telemetry.",
+                    fontSize = 22.sp,
+                    color = palette.ink,
+                )
+                Text(
+                    text = "Weather forecasts use Open-Meteo (CC BY 4.0) with MET Norway fallback. Open-source software licensed under the MIT License.",
+                    fontSize = 21.sp,
+                    color = palette.soft,
+                )
+                Text(
+                    text = "User guide: ${aboutInfo.guideUrl}",
+                    fontSize = 20.sp,
+                    color = palette.soft,
+                )
+                Text(
+                    text = "Source & releases: ${aboutInfo.repoUrl}",
+                    fontSize = 20.sp,
+                    color = palette.soft,
+                )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                QrCodeView(
+                    content = aboutInfo.guideUrl,
+                    sizeDp = 160.dp,
+                    modifier = Modifier.testTag("about_qr_code"),
+                )
+                Text(
+                    text = "Scan for User Guide",
+                    fontSize = 20.sp,
+                    color = palette.soft,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutInfoRow(label: String, value: String) {
+    val palette = LocalHalftonePalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = label, fontSize = 22.sp, color = palette.soft)
+        Text(
+            text = value,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Medium,
+            color = palette.ink,
+        )
+    }
+}
+
+@Composable
+private fun FollowsDaySwatch(dayThemes: Map<String, String>) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(96.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .border(2.dp, Color(0x1F000000), RoundedCornerShape(14.dp)),
+    ) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            DayPart.entries.forEach { part ->
+                val theme = HalftoneThemes.get(dayThemes[part.key] ?: part.defaultThemeId)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(Color(theme.paperArgb)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color(theme.processArgb(0))),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeSwatchPreview(theme: HalftoneTheme) {
+    val paper = Color(theme.paperArgb)
+    val ink = Color(theme.inkArgb)
+    val blobOffsets = listOf(-20f to -30f, 50f to 0f, 0f to 40f, 90f to -20f)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(96.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(paper)
+            .border(2.dp, Color(0x1F000000), RoundedCornerShape(14.dp)),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            for (i in 0 until 4) {
+                val (dx, dy) = blobOffsets[i]
+                val cx = dx.dp.toPx() + 55.dp.toPx()
+                val cy = dy.dp.toPx() + 55.dp.toPx()
+                drawCircle(
+                    color = Color(withAlpha(theme.processArgb(i), 0.85f)),
+                    radius = 55.dp.toPx(),
+                    center = Offset(cx, cy),
+                )
+            }
+            // Subtle halftone dot screen overlay
+            val step = 7.dp.toPx()
+            val dotR = 1.6.dp.toPx()
+            var y = step * 0.5f
+            while (y < size.height) {
+                var x = step * 0.5f
+                while (x < size.width) {
+                    drawCircle(
+                        color = paper.copy(alpha = 0.55f),
+                        radius = dotR,
+                        center = Offset(x, y),
+                    )
+                    x += step
+                }
+                y += step
+            }
+        }
+        Text(
+            text = "Aa",
+            fontFamily = HalftoneTypography.Literata,
+            fontWeight = FontWeight.Medium,
+            fontSize = 40.sp,
+            color = ink,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 14.dp, bottom = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun PatternMiniPreview(
+    pattern: WallpaperPattern,
+    rotationDeg: Float,
+) {
+    val palette = LocalHalftonePalette.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(palette.paper)
+            .border(2.dp, palette.rule, RoundedCornerShape(12.dp)),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawRect(
+                brush = Brush.linearGradient(listOf(palette.c1, palette.c2, palette.c3)),
+            )
+            val step = 8.dp.toPx()
+            val paper = palette.paper
+            when (pattern) {
+                WallpaperPattern.NONE, WallpaperPattern.WEATHER -> Unit
+                WallpaperPattern.RIPPLE -> {
+                    val cx = size.width * 0.42f
+                    val cy = size.height * 0.46f
+                    val maxR = hypot(size.width, size.height)
+                    var r = step * 0.6f
+                    while (r < maxR) {
+                        drawCircle(
+                            color = paper,
+                            radius = r,
+                            center = Offset(cx, cy),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = step * 0.5f),
+                        )
+                        r += step
+                    }
+                }
+                else -> {
+                    rotate(degrees = rotationDeg, pivot = center) {
+                        val pad = size.width
+                        when (pattern) {
+                            WallpaperPattern.DOTS, WallpaperPattern.STIPPLE -> {
+                                val r = if (pattern == WallpaperPattern.DOTS) step * 0.28f else step * 0.18f
+                                var y = -pad
+                                while (y < size.height + pad) {
+                                    var x = -pad
+                                    while (x < size.width + pad) {
+                                        drawCircle(color = paper, radius = r, center = Offset(x, y))
+                                        x += step
+                                    }
+                                    y += step
+                                }
+                            }
+                            WallpaperPattern.LINES -> {
+                                var y = -pad
+                                while (y < size.height + pad) {
+                                    drawRect(
+                                        color = paper,
+                                        topLeft = Offset(-pad, y),
+                                        size = Size(size.width + pad * 2, step * 0.55f),
+                                    )
+                                    y += step
+                                }
+                            }
+                            WallpaperPattern.HATCH -> {
+                                var pos = -pad
+                                while (pos < size.width + pad) {
+                                    drawRect(
+                                        color = paper,
+                                        topLeft = Offset(-pad, pos),
+                                        size = Size(size.width + pad * 2, step * 0.25f),
+                                    )
+                                    drawRect(
+                                        color = paper,
+                                        topLeft = Offset(pos, -pad),
+                                        size = Size(step * 0.25f, size.height + pad * 2),
+                                    )
+                                    pos += step
+                                }
+                            }
+                            WallpaperPattern.DITHER -> {
+                                val half = step * 0.5f
+                                var row = 0
+                                var y = -pad
+                                while (y < size.height + pad) {
+                                    var col = 0
+                                    var x = -pad
+                                    while (x < size.width + pad) {
+                                        if ((row + col) % 2 == 0) {
+                                            drawRect(color = paper, topLeft = Offset(x, y), size = Size(half, half))
+                                        }
+                                        col++
+                                        x += half
+                                    }
+                                    row++
+                                    y += half
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HalftoneTogglePill(
+    checked: Boolean,
+    motionMode: MotionMode,
+) {
+    val palette = LocalHalftonePalette.current
+    val trackBg = if (checked) {
+        Color(colorMix(palette.accent.toArgb(), palette.paper.toArgb(), 0.55f))
+    } else {
+        Color.Transparent
+    }
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 39.dp else 5.dp,
+        animationSpec = if (motionMode == MotionMode.STILL) tween(0) else tween(150),
+        label = "thumbOffset",
+    )
+
+    Box(
+        modifier = Modifier
+            .size(width = 76.dp, height = 42.dp)
+            .clip(RoundedCornerShape(99.dp))
+            .background(trackBg)
+            .border(2.dp, palette.ink, RoundedCornerShape(99.dp)),
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset, y = 5.dp)
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(if (checked) palette.ink else Color.Transparent)
+                .border(2.dp, palette.ink, CircleShape),
+        )
+    }
+}
+
+@Composable
+private fun PreferencePairRow(
+    left: @Composable () -> Unit,
+    right: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(56.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.weight(1f)) { left() }
+        Box(modifier = Modifier.weight(1f)) { right() }
+    }
+}
+
+@Composable
+private fun SegmentedPrefRow(
+    label: String,
+    options: List<Pair<String, String>>,
+    currentValue: String,
+    testPrefix: String,
+    motionMode: MotionMode,
+    onSelect: (String) -> Unit,
+) {
+    val palette = LocalHalftonePalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = label, fontSize = 26.sp, color = palette.ink)
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(palette.card)
+                .border(2.dp, palette.rule, RoundedCornerShape(999.dp))
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            options.forEach { (value, title) ->
+                val active = currentValue == value
+                HalftoneFocusable(
+                    onClick = { onSelect(value) },
+                    cornerRadius = 999.dp,
+                    tinted = false,
+                    selected = active,
+                    motionMode = motionMode,
+                    modifier = Modifier.testTag("${testPrefix}_$value"),
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 22.sp,
+                        color = palette.ink,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    )
+                }
+            }
+        }
+    }
+}
