@@ -49,7 +49,6 @@ fun TvStageLayout(
             LocalContentColor provides palette.ink,
             LocalTextStyle provides TextStyle(
                 fontFamily = HalftoneTypography.Figtree,
-                color = palette.ink,
             ),
         ) {
             Box(
