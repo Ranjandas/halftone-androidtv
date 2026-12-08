@@ -1,0 +1,148 @@
+package io.github.ranjandas.halftone.ui.home
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
+import io.github.ranjandas.halftone.core.HalftoneThemes
+import io.github.ranjandas.halftone.core.ProfileInfo
+import io.github.ranjandas.halftone.core.ProfileSettings
+import io.github.ranjandas.halftone.core.SettingsLogic
+import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
+import io.github.ranjandas.halftone.ui.theme.HalftoneColors
+import io.github.ranjandas.halftone.ui.theme.TvStageLayout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], qualifiers = "w1920dp-h1080dp-land-mdpi")
+class HomeScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun `renders Morning edition, clock, weather placeholder, apps and settings tile`() {
+        var openedApp: String? = null
+        var openedSettings = 0
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+        val settings = ProfileSettings(
+            order = listOf("YouTube", "Netflix", "Plex"),
+            hidden = listOf("Plex"),
+        )
+        val now = ZonedDateTime.of(2026, 12, 8, 9, 41, 0, 0, ZoneId.of("UTC"))
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                HomeScreen(
+                    settings = settings,
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    placeName = "Melbourne",
+                    installedApps = emptyList(),
+                    iconPrinter = HalftoneIconPrinter(),
+                    movingTile = null,
+                    previewPart = null,
+                    previewLate = false,
+                    now = now,
+                    sessionSeconds = 125L,
+                    initialFocusToken = 0,
+                    onOpenApp = { openedApp = it },
+                    onStartMove = {},
+                    onMoveStep = { _, _ -> },
+                    onEndMove = { _, _ -> },
+                    onOpenSettings = { openedSettings++ },
+                    onOpenProfiles = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("The Living Room").assertExists()
+        composeRule.onNodeWithText("Good morning").assertExists()
+        composeRule.onNodeWithText("Melbourne").assertExists()
+        composeRule.onNodeWithText("0:02:05").assertExists()
+        composeRule.onNodeWithText("Arrows move · OK selects · Hold OK arranges · Back closes").assertExists()
+
+        // Hidden tile "Plex" should not appear
+        composeRule.onNodeWithTag("app_tile_Plex").assertDoesNotExist()
+        composeRule.onNodeWithTag("app_tile_YouTube").performScrollTo().performClick()
+        assertEquals("YouTube", openedApp)
+
+        composeRule.onNodeWithTag("settings_tile").performScrollTo().performClick()
+        assertEquals(1, openedSettings)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `M key enters move mode and arrow keys reorder or hide tile`() {
+        var settingsState by mutableStateOf(ProfileSettings(order = listOf("YouTube", "Netflix")))
+        var movingTile by mutableStateOf<String?>(null)
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.SEAGLASS)
+        val now = ZonedDateTime.of(2026, 12, 8, 14, 0, 0, 0, ZoneId.of("UTC"))
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                HomeScreen(
+                    settings = settingsState,
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    placeName = "Melbourne",
+                    installedApps = emptyList(),
+                    iconPrinter = HalftoneIconPrinter(),
+                    movingTile = movingTile,
+                    previewPart = null,
+                    previewLate = false,
+                    now = now,
+                    sessionSeconds = 10L,
+                    initialFocusToken = 1,
+                    onOpenApp = {},
+                    onStartMove = { movingTile = it },
+                    onMoveStep = { name, dir ->
+                        settingsState = settingsState.copy(
+                            order = SettingsLogic.moveTile(settingsState.order, settingsState.hidden, name, dir),
+                        )
+                    },
+                    onEndMove = { name, hide ->
+                        movingTile = null
+                        if (hide) {
+                            settingsState = settingsState.copy(hidden = settingsState.hidden + name)
+                        }
+                    },
+                    onOpenSettings = {},
+                    onOpenProfiles = {},
+                )
+            }
+        }
+
+        val yt = composeRule.onNodeWithTag("app_tile_YouTube")
+        yt.performScrollTo()
+        yt.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
+        yt.performKeyInput { pressKey(Key.M) }
+        composeRule.waitForIdle()
+        assertEquals("YouTube", movingTile)
+
+        yt.performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.waitForIdle()
+        assertEquals(listOf("Netflix", "YouTube"), settingsState.order)
+
+        composeRule.onNodeWithTag("app_tile_YouTube").performKeyInput { pressKey(Key.DirectionDown) }
+        composeRule.waitForIdle()
+        assertEquals(null, movingTile)
+        assertTrue("YouTube" in settingsState.hidden)
+    }
+}

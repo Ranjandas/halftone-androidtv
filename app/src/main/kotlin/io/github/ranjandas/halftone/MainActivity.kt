@@ -3,31 +3,21 @@ package io.github.ranjandas.halftone
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import io.github.ranjandas.halftone.core.HalftoneThemes
+import io.github.ranjandas.halftone.data.AppRepository
+import io.github.ranjandas.halftone.data.SettingsRepository
+import io.github.ranjandas.halftone.ui.HalftoneApp
 
 class MainActivity : ComponentActivity() {
+    private val settingsRepository by lazy { SettingsRepository(applicationContext) }
+    private val appRepository by lazy { AppRepository(applicationContext) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val palette = HalftoneThemes.NEWSPRINT.derivePalette()
         setContent {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(palette.paper)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "Halftone ${BuildConfig.VERSION_NAME}",
-                    color = Color(palette.ink),
-                )
-            }
+            HalftoneApp(
+                settingsRepository = settingsRepository,
+                appRepository = appRepository,
+            )
         }
     }
 }
