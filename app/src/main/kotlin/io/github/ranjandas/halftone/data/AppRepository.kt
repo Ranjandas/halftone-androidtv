@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import androidx.core.content.ContextCompat
 import io.github.ranjandas.halftone.core.AddedApp
@@ -120,7 +121,7 @@ class AppRepository(private val context: Context) {
                 }
                 val rawLabel = info.loadLabel(packageManager)?.toString()?.trim().orEmpty()
                 val label = IconHalftone.shortAppName(rawLabel).ifEmpty { pkg }
-                val icon = runCatching { info.loadIcon(packageManager) }.getOrNull()
+                val icon = loadBestSquareIcon(info, pkg)
                 entriesByPkg[pkg] = AndroidAppEntry(
                     packageName = pkg,
                     label = label,
@@ -136,6 +137,17 @@ class AppRepository(private val context: Context) {
         return entriesByPkg.values.sortedWith(
             compareByDescending<AndroidAppEntry> { it.isLeanback }.thenBy { it.label.lowercase() },
         )
+    }
+
+    private fun loadBestSquareIcon(info: ResolveInfo, pkg: String): Drawable? {
+        val appIcon = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
+        val actIcon = runCatching { info.loadIcon(packageManager) }.getOrNull()
+        if (appIcon == null) return actIcon
+        if (actIcon == null) return appIcon
+        val actW = actIcon.intrinsicWidth
+        val actH = actIcon.intrinsicHeight
+        val isWideBanner = actW > 0 && actH > 0 && actW > actH * 1.25f
+        return if (isWideBanner || appIcon is AdaptiveIconDrawable) appIcon else actIcon
     }
 
     @Suppress("DEPRECATION")

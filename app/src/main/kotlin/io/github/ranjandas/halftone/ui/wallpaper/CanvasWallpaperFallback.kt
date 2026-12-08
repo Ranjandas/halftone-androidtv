@@ -35,9 +35,8 @@ import kotlin.math.roundToInt
 fun CanvasWallpaperFallbackLayer(
     state: WallpaperState,
     palette: HalftoneColors,
-    blobs: List<BlobPose>,
-    fallOffset: Float,
-    inkAlpha: Float = 1f,
+    elapsedSecProvider: () -> Float,
+    inkAlphaProvider: () -> Float = { 1f },
     modifier: Modifier = Modifier,
 ) {
     val paperArgb = palette.paper.toArgb()
@@ -87,6 +86,11 @@ fun CanvasWallpaperFallbackLayer(
     val shaderMatrix = remember { Matrix() }
 
     Canvas(modifier = modifier.fillMaxSize()) {
+        val t = elapsedSecProvider()
+        val blobs = BlobAnimator.evaluateBlobs(t, state.motionMode)
+        val fallOffset = BlobAnimator.evaluateFallOffset(t, state.fallMotion, state.motionMode)
+        val inkAlpha = inkAlphaProvider().coerceIn(0f, 1f)
+
         val sx = size.width / STAGE_WIDTH
         val sy = size.height / STAGE_HEIGHT
         val nc = drawContext.canvas.nativeCanvas
@@ -102,7 +106,7 @@ fun CanvasWallpaperFallbackLayer(
         nc.drawColor(paperArgb)
 
         // 2. Five soft ink blooms
-        val effectiveBlobOpacity = palette.blobOpacity * inkAlpha.coerceIn(0f, 1f)
+        val effectiveBlobOpacity = palette.blobOpacity * inkAlpha
         for (i in blobs.indices) {
             val b = blobs[i]
             val c = blobColors[i]
@@ -157,10 +161,12 @@ fun CanvasWallpaperFallbackLayer(
         )
         nc.drawRect(0f, STAGE_HEIGHT * 0.70f, STAGE_WIDTH, STAGE_HEIGHT, washPaint)
 
-        // 5. Subtle paper fibre grain
-        fibrePaint.shader = fibreShader
-        fibrePaint.alpha = (palette.fibreOpacity * 255f).roundToInt().coerceIn(0, 255)
-        nc.drawRect(0f, 0f, STAGE_WIDTH, STAGE_HEIGHT, fibrePaint)
+        // 5. Delicate paper tooth on patterned screens only; Smooth mode is grain-free
+        if (state.pattern != WallpaperPattern.NONE && state.pattern != WallpaperPattern.WEATHER) {
+            fibrePaint.shader = fibreShader
+            fibrePaint.alpha = (palette.fibreOpacity * 0.5f * 255f).roundToInt().coerceIn(0, 255)
+            nc.drawRect(0f, 0f, STAGE_WIDTH, STAGE_HEIGHT, fibrePaint)
+        }
 
         nc.restoreToCount(outerSave)
     }
@@ -204,7 +210,6 @@ internal fun buildInverseScreenBitmap(
         for (y in 0 until size) {
             for (x in 0 until size) {
                 val n = tileNoise(x, y, size)
-                // Where noise is high -> ink shows through (transparent); else paper
                 val inkAlpha = ((n - 0.45f) / 0.13f).coerceIn(0f, 1f)
                 pixels[y * size + x] = withAlpha(paperArgb, 1f - inkAlpha)
             }
@@ -283,8 +288,8 @@ private fun buildFibreNoiseBitmap(size: Int = 256): Bitmap {
     for (y in 0 until size) {
         for (x in 0 until size) {
             val n = tileNoise(x, y, size)
-            val shade = (n * 0.14f)
-            val alpha = (shade * 255f).roundToInt().coerceIn(0, 64)
+            val shade = (n * 0.07f)
+            val alpha = (shade * 255f).roundToInt().coerceIn(0, 18)
             pixels[y * size + x] = (alpha shl 24) or 0x7A6E5C
         }
     }
@@ -318,7 +323,6 @@ private fun tileNoise(x: Int, y: Int, period: Int): Float {
         return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v
     }
 
-    return 0.55f * smooth(x.toFloat(), y.toFloat(), 4) +
-        0.30f * smooth(x.toFloat(), y.toFloat(), 2) +
-        0.15f * hash(x, y)
+    return 0.60f * smooth(x.toFloat(), y.toFloat(), 2) +
+        0.40f * hash(x, y)
 }

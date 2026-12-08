@@ -37,11 +37,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import android.graphics.Paint as AndroidPaint
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -77,6 +78,7 @@ import io.github.ranjandas.halftone.core.WallpaperPattern
 import io.github.ranjandas.halftone.core.colorMix
 import io.github.ranjandas.halftone.core.withAlpha
 import io.github.ranjandas.halftone.data.AppAboutInfo
+import io.github.ranjandas.halftone.ui.components.HalftoneDotShaderCache
 import io.github.ranjandas.halftone.ui.components.HalftoneFocusable
 import io.github.ranjandas.halftone.ui.components.HalftoneVectorIcon
 import io.github.ranjandas.halftone.ui.components.QrCodeView
@@ -1438,6 +1440,7 @@ private fun ThemeSwatchPreview(theme: HalftoneTheme) {
     val paper = Color(theme.paperArgb)
     val ink = Color(theme.inkArgb)
     val blobOffsets = listOf(-20f to -30f, 50f to 0f, 0f to 40f, 90f to -20f)
+    val dotPaint = remember { AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG) }
 
     Box(
         modifier = Modifier
@@ -1458,22 +1461,13 @@ private fun ThemeSwatchPreview(theme: HalftoneTheme) {
                     center = Offset(cx, cy),
                 )
             }
-            // Subtle halftone dot screen overlay
-            val step = 7.dp.toPx()
-            val dotR = 1.6.dp.toPx()
-            var y = step * 0.5f
-            while (y < size.height) {
-                var x = step * 0.5f
-                while (x < size.width) {
-                    drawCircle(
-                        color = paper.copy(alpha = 0.55f),
-                        radius = dotR,
-                        center = Offset(x, y),
-                    )
-                    x += step
-                }
-                y += step
-            }
+            // Subtle halftone dot screen overlay (cached BitmapShader)
+            dotPaint.shader = HalftoneDotShaderCache.dotMatrixShader(
+                stepPx = 7.dp.toPx(),
+                dotRadiusPx = 1.6.dp.toPx(),
+                colorArgb = paper.copy(alpha = 0.55f).toArgb(),
+            )
+            drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, dotPaint)
         }
         Text(
             text = "Aa",
@@ -1494,6 +1488,7 @@ private fun PatternMiniPreview(
     rotationDeg: Float,
 ) {
     val palette = LocalHalftonePalette.current
+    val miniPaint = remember { AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1526,67 +1521,22 @@ private fun PatternMiniPreview(
                     }
                 }
                 else -> {
-                    rotate(degrees = rotationDeg, pivot = center) {
-                        val pad = size.width
-                        when (pattern) {
-                            WallpaperPattern.DOTS, WallpaperPattern.STIPPLE -> {
-                                val r = if (pattern == WallpaperPattern.DOTS) step * 0.28f else step * 0.18f
-                                var y = -pad
-                                while (y < size.height + pad) {
-                                    var x = -pad
-                                    while (x < size.width + pad) {
-                                        drawCircle(color = paper, radius = r, center = Offset(x, y))
-                                        x += step
-                                    }
-                                    y += step
-                                }
-                            }
-                            WallpaperPattern.LINES -> {
-                                var y = -pad
-                                while (y < size.height + pad) {
-                                    drawRect(
-                                        color = paper,
-                                        topLeft = Offset(-pad, y),
-                                        size = Size(size.width + pad * 2, step * 0.55f),
-                                    )
-                                    y += step
-                                }
-                            }
-                            WallpaperPattern.HATCH -> {
-                                var pos = -pad
-                                while (pos < size.width + pad) {
-                                    drawRect(
-                                        color = paper,
-                                        topLeft = Offset(-pad, pos),
-                                        size = Size(size.width + pad * 2, step * 0.25f),
-                                    )
-                                    drawRect(
-                                        color = paper,
-                                        topLeft = Offset(pos, -pad),
-                                        size = Size(step * 0.25f, size.height + pad * 2),
-                                    )
-                                    pos += step
-                                }
-                            }
-                            WallpaperPattern.DITHER -> {
-                                val half = step * 0.5f
-                                var row = 0
-                                var y = -pad
-                                while (y < size.height + pad) {
-                                    var col = 0
-                                    var x = -pad
-                                    while (x < size.width + pad) {
-                                        if ((row + col) % 2 == 0) {
-                                            drawRect(color = paper, topLeft = Offset(x, y), size = Size(half, half))
-                                        }
-                                        col++
-                                        x += half
-                                    }
-                                    row++
-                                    y += half
-                                }
-                            }
-                            else -> Unit
+                    val shader = HalftoneDotShaderCache.miniPatternShader(
+                        pattern = pattern,
+                        stepPx = step,
+                        paperArgb = paper.toArgb(),
+                    )
+                    if (shader != null) {
+                        miniPaint.shader = shader
+                        rotate(degrees = rotationDeg, pivot = center) {
+                            val pad = size.width
+                            drawContext.canvas.nativeCanvas.drawRect(
+                                -pad,
+                                -pad,
+                                size.width + pad,
+                                size.height + pad,
+                                miniPaint,
+                            )
                         }
                     }
                 }
