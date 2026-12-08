@@ -1,0 +1,750 @@
+package io.github.ranjandas.halftone.ui.home
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.ranjandas.halftone.core.ClockAndEdition
+import io.github.ranjandas.halftone.core.DayPart
+import io.github.ranjandas.halftone.core.DayPartCalculator
+import io.github.ranjandas.halftone.core.HomeSection
+import io.github.ranjandas.halftone.core.IconHalftone
+import io.github.ranjandas.halftone.core.IconStyle
+import io.github.ranjandas.halftone.core.MotionMode
+import io.github.ranjandas.halftone.core.ProfileInfo
+import io.github.ranjandas.halftone.core.ProfileSettings
+import io.github.ranjandas.halftone.core.SettingsLogic
+import io.github.ranjandas.halftone.core.colorMix
+import io.github.ranjandas.halftone.data.AndroidAppEntry
+import io.github.ranjandas.halftone.ui.components.HalftoneFocusable
+import io.github.ranjandas.halftone.ui.components.HalftoneVectorIcon
+import io.github.ranjandas.halftone.ui.components.LocalHalftoneFocused
+import io.github.ranjandas.halftone.ui.components.rememberTileIconColor
+import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
+import io.github.ranjandas.halftone.ui.theme.HalftoneTypography
+import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
+import io.github.ranjandas.halftone.ui.theme.STAGE_HEIGHT
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val DATE_FORMATTER = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())
+
+@Composable
+fun HomeScreen(
+    settings: ProfileSettings,
+    profile: ProfileInfo,
+    placeName: String,
+    installedApps: List<AndroidAppEntry>,
+    iconPrinter: HalftoneIconPrinter,
+    movingTile: String?,
+    previewPart: DayPart?,
+    previewLate: Boolean,
+    now: ZonedDateTime,
+    sessionSeconds: Long,
+    initialFocusToken: Int,
+    onOpenApp: (String) -> Unit,
+    onStartMove: (String) -> Unit,
+    onMoveStep: (String, Char) -> Unit,
+    onEndMove: (String, Boolean) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenProfiles: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalHalftonePalette.current
+    val motionMode = MotionMode.byId(settings.motion)
+    val iconStyle = IconStyle.byId(settings.icons)
+    val show = settings.show
+
+    val displayTime = remember(now, previewPart) {
+        if (previewPart == null) {
+            now
+        } else {
+            val mins = DayPartCalculator.dayPartMiddle(previewPart, sun = null)
+            now.withHour(mins / 60).withMinute(mins % 60)
+        }
+    }
+
+    val clock = ClockAndEdition.clockParts(displayTime.hour, displayTime.minute, settings.h24)
+    val colonVisible = (now.second % 2) == 0
+    val localDate = displayTime.toLocalDate()
+    val doy = ClockAndEdition.dayOfYear(localDate)
+    val word = ClockAndEdition.wordOfTheDay(doy)
+    val formattedDate = displayTime.format(DATE_FORMATTER)
+
+    val breakLimitSec = (settings.breakAfter.toLongOrNull() ?: 120L) * 60L
+    val effectiveSessionSec = if (previewLate) (if (breakLimitSec > 0) breakLimitSec else 7200L) + 900L else sessionSeconds
+    val isLongSession = SettingsLogic.isLongSession(effectiveSessionSec, settings.wind, breakLimitSec)
+
+    val visibleApps = remember(settings.order, settings.hidden) {
+        settings.order.filter { it !in settings.hidden }
+    }
+
+    val firstFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(initialFocusToken) {
+        runCatching { firstFocusRequester.requestFocus() }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = STAGE_HEIGHT.dp)
+                .padding(start = 104.dp, end = 104.dp, top = 64.dp, bottom = 72.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+        // 1. Morning edition header
+        if (show[HomeSection.EDITION.key] != false) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBottomRule(palette.rule)
+                    .padding(bottom = 16.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(40.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    Text(
+                        text = "The Living Room",
+                        fontFamily = HalftoneTypography.Literata,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = 34.sp,
+                        color = palette.ink,
+                    )
+                    Text(
+                        text = "Edition No. $doy",
+                        fontSize = 24.sp,
+                        color = palette.soft,
+                    )
+                }
+
+                Text(
+                    modifier = Modifier.weight(1f),
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = palette.soft, fontSize = 24.sp)) {
+                            append("Word of the day ")
+                        }
+                        withStyle(
+                            SpanStyle(
+                                color = palette.ink,
+                                fontFamily = HalftoneTypography.Literata,
+                                fontStyle = FontStyle.Italic,
+                                fontSize = 28.sp,
+                            ),
+                        ) {
+                            append(word.word)
+                        }
+                        withStyle(SpanStyle(color = palette.soft, fontSize = 24.sp)) {
+                            append(", ${word.meaning}")
+                        }
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        // 2. Hero row: clock/session/profile left, weather card right
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (show[HomeSection.GREETING.key] != false) {
+                    Text(
+                        text = ClockAndEdition.greeting(displayTime.hour),
+                        fontFamily = HalftoneTypography.Literata,
+                        fontStyle = FontStyle.Italic,
+                        fontWeight = FontWeight.Light,
+                        fontSize = 40.sp,
+                        color = palette.soft,
+                    )
+                }
+
+                if (show[HomeSection.CLOCK.key] != false) {
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val clockStyle = TextStyle(
+                                fontFamily = HalftoneTypography.Literata,
+                                fontWeight = FontWeight.Light,
+                                fontSize = 190.sp,
+                                lineHeight = 171.sp,
+                                letterSpacing = (-3).sp,
+                                fontFeatureSettings = "tnum, lnum",
+                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                            )
+                            Text(text = clock.hours, style = clockStyle, color = palette.ink)
+                            Text(
+                                text = ":",
+                                style = clockStyle,
+                                color = palette.accent,
+                                modifier = Modifier.alpha(if (colonVisible) 1f else 0.3f),
+                            )
+                            Text(text = clock.minutes, style = clockStyle, color = palette.ink)
+                        }
+                        if (clock.suffix.isNotEmpty()) {
+                            Text(
+                                text = clock.suffix,
+                                fontSize = 48.sp,
+                                fontWeight = FontWeight.Light,
+                                color = palette.soft,
+                                modifier = Modifier.padding(bottom = 18.dp),
+                            )
+                        }
+                    }
+                }
+
+                if (show[HomeSection.DATE.key] != false) {
+                    Text(
+                        text = formattedDate,
+                        fontFamily = HalftoneTypography.Literata,
+                        fontSize = 46.sp,
+                        color = palette.ink,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.padding(top = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (show[HomeSection.SESSION.key] != false) {
+                        val chipBg = if (isLongSession) {
+                            Color(colorMix(palette.c1.toArgb(), palette.card.toArgb(), 0.30f))
+                        } else {
+                            palette.card
+                        }
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(chipBg)
+                                .border(2.dp, palette.rule, RoundedCornerShape(999.dp))
+                                .padding(horizontal = 28.dp, vertical = 12.dp)
+                                .testTag("session_chip"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            HalftoneVectorIcon(
+                                key = "timer",
+                                tint = palette.accent,
+                                modifier = Modifier.size(30.dp),
+                            )
+                            Text(
+                                text = if (isLongSession) "Time for a break?" else "Watching for",
+                                fontSize = 28.sp,
+                                color = palette.soft,
+                            )
+                            Text(
+                                text = ClockAndEdition.formatDuration(effectiveSessionSec),
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Medium,
+                                style = TextStyle(fontFeatureSettings = "tnum, lnum"),
+                                color = palette.ink,
+                            )
+                        }
+                    }
+
+                    val profileHi = palette.processColor(profile.ink)
+                    HalftoneFocusable(
+                        onClick = onOpenProfiles,
+                        accentColor = profileHi,
+                        cornerRadius = 999.dp,
+                        tinted = true,
+                        motionMode = motionMode,
+                        modifier = Modifier.testTag("profile_chip"),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 12.dp, end = 28.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            ProfileAvatarCircle(profile = profile, sizeDp = 52)
+                            Text(
+                                text = profile.name,
+                                fontSize = 26.sp,
+                                color = palette.ink,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (show[HomeSection.WEATHER.key] != false) {
+                WeatherCardPlaceholder(
+                    placeName = placeName,
+                    showForecast = show[HomeSection.FORECAST.key] != false,
+                )
+            }
+        }
+        }
+
+        // 3. Bottom rows: Apps + clean Android TV remote hints
+        Column(
+            modifier = Modifier.padding(top = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(28.dp),
+        ) {
+            if (show[HomeSection.APPS.key] != false) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = palette.soft, fontSize = 30.sp)) {
+                                append("Apps")
+                            }
+                            withStyle(SpanStyle(color = palette.soft, fontSize = 22.sp)) {
+                                append("  · hold OK on a tile to move or hide it")
+                            }
+                        },
+                    )
+
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        contentPadding = PaddingValues(10.dp),
+                    ) {
+                        itemsIndexed(visibleApps, key = { _, name -> name }) { index, name ->
+                            val starterIdx = IconHalftone.STARTER_NAMES.indexOf(name)
+                            val colorIdx = if (starterIdx >= 0) starterIdx else index
+                            val hiColor = palette.processColor(colorIdx)
+                            val appEntry = installedApps.firstOrNull {
+                                it.packageName == settings.added.firstOrNull { a -> a.name == name }?.id
+                            } ?: resolveStarterEntry(name, installedApps)
+
+                            AppTileButton(
+                                name = name,
+                                starterIconKey = IconHalftone.starterIconKey(name),
+                                appEntry = appEntry,
+                                iconStyle = iconStyle,
+                                iconPrinter = iconPrinter,
+                                accentColor = hiColor,
+                                isMoving = movingTile == name,
+                                motionMode = motionMode,
+                                modifier = Modifier
+                                    .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
+                                    .testTag("app_tile_$name"),
+                                onOpen = { onOpenApp(name) },
+                                onStartMove = { onStartMove(name) },
+                                onMoveStep = { dir -> onMoveStep(name, dir) },
+                                onEndMove = { hide -> onEndMove(name, hide) },
+                            )
+                        }
+
+                        item(key = "__settings__") {
+                            HalftoneFocusable(
+                                onClick = onOpenSettings,
+                                accentColor = palette.accent,
+                                cornerRadius = 22.dp,
+                                tinted = false,
+                                motionMode = motionMode,
+                                modifier = Modifier
+                                    .size(width = 150.dp, height = 124.dp)
+                                    .then(if (visibleApps.isEmpty()) Modifier.focusRequester(firstFocusRequester) else Modifier)
+                                    .testTag("settings_tile"),
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    HalftoneVectorIcon(
+                                        key = "gear",
+                                        tint = rememberTileIconColor(palette.accent),
+                                        modifier = Modifier.size(40.dp),
+                                    )
+                                    Text(
+                                        text = "Settings",
+                                        fontSize = 24.sp,
+                                        color = palette.ink,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (show[HomeSection.HINTS.key] != false) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "Arrows move · OK selects · Hold OK arranges · Back closes",
+                        fontSize = 22.sp,
+                        color = palette.soft,
+                    )
+                }
+            }
+        }
+        }
+    }
+}
+
+@Composable
+private fun WeatherCardPlaceholder(
+    placeName: String,
+    showForecast: Boolean,
+) {
+    val palette = LocalHalftonePalette.current
+    Column(
+        modifier = Modifier
+            .width(580.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(palette.card)
+            .border(2.dp, palette.rule, RoundedCornerShape(28.dp))
+            .padding(32.dp)
+            .testTag("weather_card"),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = placeName,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Medium,
+                color = palette.ink,
+            )
+            Text(
+                text = "Live weather in v0.2.0",
+                fontSize = 22.sp,
+                color = palette.soft,
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(32.dp),
+        ) {
+            HalftoneVectorIcon(
+                key = "pc",
+                tint = palette.c3,
+                modifier = Modifier.size(100.dp),
+            )
+            Column {
+                Text(
+                    text = "–",
+                    fontFamily = HalftoneTypography.Literata,
+                    fontSize = 92.sp,
+                    lineHeight = 92.sp,
+                    fontWeight = FontWeight.Light,
+                    color = palette.ink,
+                )
+                Text(
+                    text = "Open-Meteo + MET Norway",
+                    fontSize = 24.sp,
+                    color = palette.soft,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+
+        Text(
+            text = "Weather data by Open-Meteo.com",
+            fontSize = 18.sp,
+            color = palette.soft,
+        )
+
+        if (showForecast) {
+            HorizontalDivider(thickness = 1.5.dp, color = palette.line)
+            Text(
+                text = "5-day forecast & sunrise/sunset connect in Milestone 2",
+                fontSize = 21.sp,
+                color = palette.soft,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppTileButton(
+    name: String,
+    starterIconKey: String?,
+    appEntry: AndroidAppEntry?,
+    iconStyle: IconStyle,
+    iconPrinter: HalftoneIconPrinter,
+    accentColor: Color,
+    isMoving: Boolean,
+    motionMode: MotionMode,
+    modifier: Modifier = Modifier,
+    onOpen: () -> Unit,
+    onStartMove: () -> Unit,
+    onMoveStep: (Char) -> Unit,
+    onEndMove: (Boolean) -> Unit,
+) {
+    val palette = LocalHalftonePalette.current
+
+    HalftoneFocusable(
+        onClick = {
+            if (isMoving) onEndMove(false) else onOpen()
+        },
+        onLongClick = {
+            if (!isMoving) onStartMove()
+        },
+        onKeyEvent = { ev ->
+            if (ev.type == KeyEventType.KeyDown) {
+                if (isMoving) {
+                    when (ev.key) {
+                        Key.DirectionLeft -> {
+                            onMoveStep('l')
+                            true
+                        }
+                        Key.DirectionRight -> {
+                            onMoveStep('r')
+                            true
+                        }
+                        Key.DirectionDown -> {
+                            onEndMove(true)
+                            true
+                        }
+                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.Back, Key.Escape, Key.M -> {
+                            onEndMove(false)
+                            true
+                        }
+                        else -> false
+                    }
+                } else if (ev.key == Key.M && ev.nativeKeyEvent.repeatCount == 0) {
+                    onStartMove()
+                    true
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        },
+        accentColor = accentColor,
+        cornerRadius = 22.dp,
+        tinted = true,
+        isMoving = isMoving,
+        motionMode = motionMode,
+        modifier = modifier.size(width = 160.dp, height = 124.dp),
+    ) {
+        val focused = LocalHalftoneFocused.current
+        val iconTint = rememberTileIconColor(accentColor, focused)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 10.dp),
+        ) {
+            AppTileIcon(
+                name = name,
+                starterIconKey = starterIconKey,
+                appEntry = appEntry,
+                iconStyle = iconStyle,
+                iconPrinter = iconPrinter,
+                iconTint = iconTint,
+            )
+            Text(
+                text = name,
+                fontSize = 24.sp,
+                color = palette.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 140.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppTileIcon(
+    name: String,
+    starterIconKey: String?,
+    appEntry: AndroidAppEntry?,
+    iconStyle: IconStyle,
+    iconPrinter: HalftoneIconPrinter,
+    iconTint: Color,
+) {
+    val palette = LocalHalftonePalette.current
+    val drawable = appEntry?.iconDrawable
+
+    when (iconStyle) {
+        IconStyle.LETTER -> {
+            Box(modifier = Modifier.height(44.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    text = IconHalftone.appInitials(name),
+                    fontFamily = HalftoneTypography.Literata,
+                    fontSize = 40.sp,
+                    lineHeight = 44.sp,
+                    color = iconTint,
+                )
+            }
+        }
+        IconStyle.ORIGINAL -> {
+            if (drawable != null) {
+                val pkg = appEntry.packageName
+                val bmp = remember(pkg, drawable) {
+                    iconPrinter.getOriginalIcon(pkg, drawable)
+                }
+                Image(
+                    bitmap = bmp,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp)),
+                )
+            } else if (starterIconKey != null) {
+                HalftoneVectorIcon(key = starterIconKey, tint = iconTint, modifier = Modifier.size(40.dp))
+            } else {
+                Box(modifier = Modifier.height(44.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = IconHalftone.appInitials(name),
+                        fontFamily = HalftoneTypography.Literata,
+                        fontSize = 40.sp,
+                        color = palette.ink,
+                    )
+                }
+            }
+        }
+        IconStyle.PRINTED -> {
+            if (drawable != null) {
+                val pkg = appEntry.packageName
+                val inkArgb = iconTint.toArgb()
+                val bmp = remember(pkg, drawable, inkArgb) {
+                    iconPrinter.getPrintedIcon(pkg, drawable, inkArgb)
+                }
+                Image(
+                    bitmap = bmp,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(10.dp)),
+                )
+            } else if (starterIconKey != null) {
+                HalftoneVectorIcon(key = starterIconKey, tint = iconTint, modifier = Modifier.size(40.dp))
+            } else {
+                Box(modifier = Modifier.height(44.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = IconHalftone.appInitials(name),
+                        fontFamily = HalftoneTypography.Literata,
+                        fontSize = 40.sp,
+                        color = iconTint,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProfileAvatarCircle(
+    profile: ProfileInfo,
+    sizeDp: Int,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalHalftonePalette.current
+    val hi = palette.processColor(profile.ink)
+    val bg = Color(colorMix(hi.toArgb(), palette.paper.toArgb(), 0.60f))
+
+    Box(
+        modifier = modifier
+            .size(sizeDp.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .border(2.dp, palette.ink, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        val iconKey = profile.avatar.takeIf { it != "letter" }
+        if (iconKey != null) {
+            HalftoneVectorIcon(
+                key = iconKey,
+                tint = palette.ink,
+                modifier = Modifier.size((sizeDp * 0.5f).dp),
+            )
+        } else {
+            Text(
+                text = (profile.name.firstOrNull() ?: '?').uppercaseChar().toString(),
+                fontFamily = HalftoneTypography.Literata,
+                fontSize = (sizeDp * 0.48f).sp,
+                color = palette.ink,
+            )
+        }
+    }
+}
+
+private fun resolveStarterEntry(
+    tileName: String,
+    installedApps: List<AndroidAppEntry>,
+): AndroidAppEntry? {
+    val pkg = IconHalftone.findInstalledApp(tileName, installedApps.map { it.toCoreInfo() }) ?: return null
+    return installedApps.firstOrNull { it.packageName == pkg }
+}
+
+private fun Modifier.drawBottomRule(color: Color): Modifier = drawBehind {
+    val stroke = 2.dp.toPx()
+    drawLine(
+        color = color,
+        start = Offset(0f, size.height - stroke / 2f),
+        end = Offset(size.width, size.height - stroke / 2f),
+        strokeWidth = stroke,
+    )
+}
