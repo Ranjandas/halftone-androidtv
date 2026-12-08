@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription as semanticsContentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.google.zxing.BarcodeFormat
@@ -35,12 +37,14 @@ fun QrCodeView(
     content: String,
     modifier: Modifier = Modifier,
     sizeDp: Dp = 176.dp,
+    contentDescription: String = "QR code",
 ) {
     val palette = LocalHalftonePalette.current
     val matrix = remember(content) { encodeQrMatrix(content) }
 
     Box(
         modifier = modifier
+            .semantics { this.semanticsContentDescription = contentDescription }
             .clip(RoundedCornerShape(18.dp))
             .background(palette.paper)
             .border(2.dp, palette.rule, RoundedCornerShape(18.dp))

@@ -89,6 +89,7 @@ fun BackupCompanionOverlay(
                     QrCodeView(
                         content = sessionUrl,
                         sizeDp = 240.dp,
+                        contentDescription = "QR code for local backup and restore",
                         modifier = Modifier.testTag("backup_qr_code"),
                     )
 
