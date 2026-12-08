@@ -51,6 +51,7 @@ import io.github.ranjandas.halftone.data.AppRepository
 import io.github.ranjandas.halftone.data.CalendarRepository
 import io.github.ranjandas.halftone.data.DeviceInfoProvider
 import io.github.ranjandas.halftone.data.SettingsRepository
+import io.github.ranjandas.halftone.data.TvInputRepository
 import io.github.ranjandas.halftone.data.WeatherRepository
 import io.github.ranjandas.halftone.ui.home.HomeScreen
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
@@ -111,6 +112,7 @@ fun HalftoneApp(
     appRepository: AppRepository,
     weatherRepository: WeatherRepository? = null,
     calendarRepository: CalendarRepository? = null,
+    tvInputRepository: TvInputRepository? = null,
     rendererOverride: WallpaperRendererKind? = null,
 ) {
     val context = LocalContext.current
@@ -120,10 +122,14 @@ fun HalftoneApp(
     val resolvedCalendarRepo = remember(calendarRepository, context) {
         calendarRepository ?: CalendarRepository(context)
     }
+    val resolvedTvInputRepo = remember(tvInputRepository, context) {
+        tvInputRepository ?: TvInputRepository(context)
+    }
 
     val loadedStore by settingsRepository.storeFlow.collectAsState(initial = null as HalftoneStore?)
     val store = loadedStore ?: HalftoneStore()
     val installedApps by appRepository.installedApps.collectAsState()
+    val tvInputs by resolvedTvInputRepo.inputs.collectAsState()
     val weatherState by resolvedWeatherRepo.state.collectAsState()
     val calendarState by resolvedCalendarRepo.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -135,6 +141,11 @@ fun HalftoneApp(
     DisposableEffect(appRepository) {
         appRepository.startWatching()
         onDispose { appRepository.stopWatching() }
+    }
+
+    DisposableEffect(resolvedTvInputRepo) {
+        resolvedTvInputRepo.startWatching()
+        onDispose { resolvedTvInputRepo.stopWatching() }
     }
 
     DisposableEffect(resolvedWeatherRepo, resolvedCalendarRepo, activePlace, calendarUrl) {
@@ -503,6 +514,7 @@ fun HalftoneApp(
                 sunsetText = sunsetText,
                 calendarLine = calendarLine,
                 pixelShiftOffset = pixelShiftOffset,
+                tvInputs = tvInputs,
                 installedApps = installedApps,
             iconPrinter = iconPrinter,
             movingTile = movingTile,
@@ -526,6 +538,13 @@ fun HalftoneApp(
                     } else {
                         showToast("Couldn't open $name")
                     }
+                }
+            },
+            onOpenInput = { item ->
+                if (resolvedTvInputRepo.switchToInput(item)) {
+                    showToast("Switching to ${item.label}…")
+                } else {
+                    showToast("Couldn't switch to ${item.label}")
                 }
             },
             onStartMove = { name ->

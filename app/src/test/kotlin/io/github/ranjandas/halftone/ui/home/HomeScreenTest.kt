@@ -23,6 +23,7 @@ import io.github.ranjandas.halftone.core.ProfileSettings
 import io.github.ranjandas.halftone.core.RecentEntry
 import io.github.ranjandas.halftone.core.SettingsLogic
 import io.github.ranjandas.halftone.core.SunTimes
+import io.github.ranjandas.halftone.core.TvInputItem
 import io.github.ranjandas.halftone.core.WeatherCache
 import io.github.ranjandas.halftone.data.WeatherUiState
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
@@ -338,5 +339,51 @@ class HomeScreenTest {
         composeRule.onNodeWithText("Time for a break?").assertExists()
         composeRule.onNodeWithTag("app_tile_YouTube").performScrollTo().performClick()
         assertEquals(1, clicked)
+        composeRule.onNodeWithTag("inputs_heading").assertDoesNotExist()
+    }
+
+    @Test
+    fun `renders Inputs row when TV inputs exist and invokes onOpenInput`() {
+        var switched: TvInputItem? = null
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+        val now = ZonedDateTime.of(2026, 12, 8, 12, 0, 0, 0, ZoneId.of("UTC"))
+        val inputs = listOf(
+            TvInputItem("id/hdmi1", "HDMI:1", "HDMI 1", "PlayStation 5"),
+            TvInputItem("id/hdmi2", "HDMI:2", "HDMI 2", "No signal"),
+        )
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                HomeScreen(
+                    settings = ProfileSettings(order = listOf("YouTube")),
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    placeName = "Melbourne",
+                    tvInputs = inputs,
+                    installedApps = emptyList(),
+                    iconPrinter = HalftoneIconPrinter(),
+                    movingTile = null,
+                    previewPart = null,
+                    previewLate = false,
+                    now = now,
+                    sessionSeconds = 0L,
+                    initialFocusToken = 0,
+                    onOpenApp = {},
+                    onOpenInput = { switched = it },
+                    onStartMove = {},
+                    onMoveStep = { _, _ -> },
+                    onEndMove = { _, _ -> },
+                    onOpenSettings = {},
+                    onOpenProfiles = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("inputs_heading").performScrollTo().assertExists()
+        composeRule.onNodeWithText("HDMI 1").assertExists()
+        composeRule.onNodeWithText("PlayStation 5").assertExists()
+        composeRule.onNodeWithText("HDMI 2").assertExists()
+        composeRule.onNodeWithText("No signal").assertExists()
+        composeRule.onNodeWithTag("input_tile_HDMI:1").performScrollTo().performClick()
+        assertEquals("id/hdmi1", switched?.id)
     }
 }
