@@ -303,4 +303,40 @@ class HomeScreenTest {
         composeRule.runOnIdle { settingsState = settingsState.copy(row = "off") }
         composeRule.onNodeWithTag("first_row_heading").assertDoesNotExist()
     }
+
+    @Test
+    fun `applies pixelShiftOffset without disrupting interactions`() {
+        var clicked = 0
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+        val now = ZonedDateTime.of(2026, 12, 8, 22, 15, 0, 0, ZoneId.of("UTC"))
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                HomeScreen(
+                    settings = ProfileSettings(order = listOf("YouTube")),
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    placeName = "Melbourne",
+                    pixelShiftOffset = 4 to -4,
+                    installedApps = emptyList(),
+                    iconPrinter = HalftoneIconPrinter(),
+                    movingTile = null,
+                    previewPart = null,
+                    previewLate = false,
+                    now = now,
+                    sessionSeconds = 7300L,
+                    initialFocusToken = 0,
+                    onOpenApp = { clicked++ },
+                    onStartMove = {},
+                    onMoveStep = { _, _ -> },
+                    onEndMove = { _, _ -> },
+                    onOpenSettings = {},
+                    onOpenProfiles = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Time for a break?").assertExists()
+        composeRule.onNodeWithTag("app_tile_YouTube").performScrollTo().performClick()
+        assertEquals(1, clicked)
+    }
 }

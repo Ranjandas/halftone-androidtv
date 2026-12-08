@@ -101,6 +101,8 @@ fun SettingsOverlay(
     onOpenWho: () -> Unit = {},
     onOpenPinnedApps: () -> Unit = {},
     onOpenAddApps: () -> Unit = {},
+    onOpenDreamSettings: () -> Unit = {},
+    onStartAmbient: () -> Unit = {},
     onRenameProfile: (ProfileInfo) -> Unit = {},
     onAddProfile: () -> Unit = {},
     onConfigurePin: () -> Unit = {},
@@ -730,6 +732,98 @@ fun SettingsOverlay(
                             }
                         },
                     )
+                    PreferencePairRow(
+                        left = {
+                            SegmentedPrefRow(
+                                label = "Pixel shift (OLED care)",
+                                options = listOf("true" to "On", "false" to "Off"),
+                                currentValue = settings.shift.toString(),
+                                testPrefix = "pref_shift",
+                                motionMode = motionMode,
+                                onSelect = { valId -> onUpdateSettings { it.copy(shift = valId == "true") } },
+                            )
+                        },
+                        right = {
+                            SegmentedPrefRow(
+                                label = "Ambient mode after",
+                                options = listOf("off" to "Never", "1" to "1 min", "5" to "5 min", "15" to "15 min"),
+                                currentValue = settings.ambient,
+                                testPrefix = "pref_ambient",
+                                motionMode = motionMode,
+                                onSelect = { valId -> onUpdateSettings { it.copy(ambient = valId) } },
+                            )
+                        },
+                    )
+                    PreferencePairRow(
+                        left = {
+                            SegmentedPrefRow(
+                                label = "Gentle wind-down",
+                                options = listOf("true" to "On", "false" to "Off"),
+                                currentValue = settings.wind.toString(),
+                                testPrefix = "pref_wind",
+                                motionMode = motionMode,
+                                onSelect = { valId -> onUpdateSettings { it.copy(wind = valId == "true") } },
+                            )
+                        },
+                        right = {
+                            SegmentedPrefRow(
+                                label = "Quiet hours from",
+                                options = listOf("20" to "8 pm", "21" to "9 pm", "22" to "10 pm", "23" to "11 pm", "0" to "12 am"),
+                                currentValue = settings.quietFrom,
+                                testPrefix = "pref_quiet_from",
+                                motionMode = motionMode,
+                                onSelect = { valId -> onUpdateSettings { it.copy(quietFrom = valId) } },
+                            )
+                        },
+                    )
+                    PreferencePairRow(
+                        left = {
+                            SegmentedPrefRow(
+                                label = "Quiet hours until",
+                                options = listOf("5" to "5 am", "6" to "6 am", "7" to "7 am", "8" to "8 am"),
+                                currentValue = settings.quietTo,
+                                testPrefix = "pref_quiet_to",
+                                motionMode = motionMode,
+                                onSelect = { valId -> onUpdateSettings { it.copy(quietTo = valId) } },
+                            )
+                        },
+                        right = {
+                            SegmentedPrefRow(
+                                label = "Break reminder after",
+                                options = listOf("60" to "1 h", "90" to "1½ h", "120" to "2 h", "180" to "3 h", "0" to "Never"),
+                                currentValue = settings.breakAfter,
+                                testPrefix = "pref_break_after",
+                                motionMode = motionMode,
+                                onSelect = { valId -> onUpdateSettings { it.copy(breakAfter = valId) } },
+                            )
+                        },
+                    )
+                    PreferencePairRow(
+                        left = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Screensaver", fontSize = 26.sp, color = palette.ink)
+                                HalftoneFocusable(
+                                    onClick = onOpenDreamSettings,
+                                    cornerRadius = 999.dp,
+                                    tinted = false,
+                                    motionMode = motionMode,
+                                    modifier = Modifier.testTag("open_dream_settings"),
+                                ) {
+                                    Text(
+                                        text = "Android TV screensaver",
+                                        fontSize = 23.sp,
+                                        color = palette.ink,
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                    )
+                                }
+                            }
+                        },
+                        right = {},
+                    )
                 }
             }
 
@@ -937,7 +1031,29 @@ fun SettingsOverlay(
                             }
                         }
                     },
-                    right = {},
+                    right = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Ambient mode", fontSize = 26.sp, color = palette.ink)
+                            HalftoneFocusable(
+                                onClick = onStartAmbient,
+                                cornerRadius = 999.dp,
+                                tinted = false,
+                                motionMode = motionMode,
+                                modifier = Modifier.testTag("start_ambient_now"),
+                            ) {
+                                Text(
+                                    text = "Start now",
+                                    fontSize = 23.sp,
+                                    color = palette.ink,
+                                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                )
+                            }
+                        }
+                    },
                 )
             }
 

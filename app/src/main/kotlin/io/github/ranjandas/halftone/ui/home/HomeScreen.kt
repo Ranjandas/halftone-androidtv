@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -99,6 +100,7 @@ fun HomeScreen(
     sunToday: SunTimes? = null,
     sunsetText: String = "",
     calendarLine: String = "",
+    pixelShiftOffset: Pair<Int, Int> = 0 to 0,
     installedApps: List<AndroidAppEntry>,
     iconPrinter: HalftoneIconPrinter,
     movingTile: String?,
@@ -158,6 +160,10 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = STAGE_HEIGHT.dp)
+                .graphicsLayer {
+                    translationX = pixelShiftOffset.first.dp.toPx()
+                    translationY = pixelShiftOffset.second.dp.toPx()
+                }
                 .padding(start = 104.dp, end = 104.dp, top = 64.dp, bottom = 72.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
