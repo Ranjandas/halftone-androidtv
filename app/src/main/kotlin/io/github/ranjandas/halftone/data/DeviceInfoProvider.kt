@@ -90,4 +90,10 @@ object DeviceInfoProvider {
             true
         }.getOrDefault(false)
     }
+
+    fun openDreamSettings(context: Context): Boolean {
+        val dreamIntent = Intent(Settings.ACTION_DREAM_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(dreamIntent) }.isSuccess) return true
+        return openDeviceSettings(context)
+    }
 }

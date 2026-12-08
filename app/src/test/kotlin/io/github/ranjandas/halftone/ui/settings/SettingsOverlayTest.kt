@@ -233,6 +233,9 @@ class SettingsOverlayTest {
         var whoOpened = 0
         var addAppsOpened = 0
         var pinnedAppsOpened = 0
+        var dreamSettingsOpened = 0
+        var startAmbientClicked = 0
+        var settingsState by mutableStateOf(ProfileSettings(row = "pinned", pinned = listOf("YouTube")))
 
         val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
 
@@ -241,7 +244,7 @@ class SettingsOverlayTest {
                 SettingsOverlay(
                     store = storeState,
                     profile = storeState.profiles.first { it.id == storeState.cur },
-                    settings = ProfileSettings(row = "pinned", pinned = listOf("YouTube")),
+                    settings = settingsState,
                     aboutInfo = AppAboutInfo(
                         versionName = "0.2.0",
                         versionCode = 2,
@@ -261,7 +264,7 @@ class SettingsOverlayTest {
                     ),
                     previewPart = null,
                     previewLate = false,
-                    onUpdateSettings = {},
+                    onUpdateSettings = { transform -> settingsState = transform(settingsState) },
                     onUpdateStore = { transform -> storeState = transform(storeState) },
                     onResetProfile = {},
                     onPreviewPartChange = {},
@@ -269,6 +272,8 @@ class SettingsOverlayTest {
                     onOpenWho = { whoOpened++ },
                     onOpenPinnedApps = { pinnedAppsOpened++ },
                     onOpenAddApps = { addAppsOpened++ },
+                    onOpenDreamSettings = { dreamSettingsOpened++ },
+                    onStartAmbient = { startAmbientClicked++ },
                     onRenameProfile = { renamed = it.id },
                     onAddProfile = { addedCount++ },
                     onConfigurePin = { pinConfigured++ },
@@ -286,6 +291,22 @@ class SettingsOverlayTest {
         // Toggle "Ask who's watching at start"
         composeRule.onNodeWithTag("pref_ask_true").performScrollTo().performClick()
         assertTrue(storeState.ask)
+
+        // OLED care & wind-down preferences + Screensaver + Start Ambient
+        composeRule.onNodeWithTag("pref_shift_false").performScrollTo().performClick()
+        assertFalse(settingsState.shift)
+        composeRule.onNodeWithTag("pref_ambient_15").performScrollTo().performClick()
+        assertEquals("15", settingsState.ambient)
+        composeRule.onNodeWithTag("pref_wind_false").performScrollTo().performClick()
+        assertFalse(settingsState.wind)
+        composeRule.onNodeWithTag("pref_quiet_from_20").performScrollTo().performClick()
+        assertEquals("20", settingsState.quietFrom)
+        composeRule.onNodeWithTag("pref_quiet_to_7").performScrollTo().performClick()
+        assertEquals("7", settingsState.quietTo)
+        composeRule.onNodeWithTag("pref_break_after_90").performScrollTo().performClick()
+        assertEquals("90", settingsState.breakAfter)
+        composeRule.onNodeWithTag("open_dream_settings").performScrollTo().performClick()
+        assertEquals(1, dreamSettingsOpened)
 
         // Add an app & Pinned apps buttons
         composeRule.onNodeWithTag("open_add_apps").performScrollTo().performClick()
@@ -324,5 +345,8 @@ class SettingsOverlayTest {
 
         composeRule.onNodeWithTag("open_who_from_settings").performScrollTo().performClick()
         assertEquals(1, whoOpened)
+
+        composeRule.onNodeWithTag("start_ambient_now").performScrollTo().performClick()
+        assertEquals(1, startAmbientClicked)
     }
 }

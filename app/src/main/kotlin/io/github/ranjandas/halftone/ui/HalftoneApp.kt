@@ -55,6 +55,7 @@ import io.github.ranjandas.halftone.data.WeatherRepository
 import io.github.ranjandas.halftone.ui.home.HomeScreen
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
 import io.github.ranjandas.halftone.ui.overlays.AddAppsOverlay
+import io.github.ranjandas.halftone.ui.overlays.AmbientOverlay
 import io.github.ranjandas.halftone.ui.overlays.CalendarLinkOverlay
 import io.github.ranjandas.halftone.ui.overlays.PinPadOverlay
 import io.github.ranjandas.halftone.ui.overlays.PinnedAppsOverlay
@@ -84,6 +85,7 @@ enum class ActiveLayer {
     TEXT_PROMPT,
     ADD_APP,
     PINNED_APPS,
+    AMBIENT,
 }
 
 private data class PinPromptState(
@@ -196,7 +198,11 @@ fun HalftoneApp(
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     var sessionStartMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastTickMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var lastInteractionMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastMinute by remember { mutableIntStateOf(now.minute) }
+    var ambientNudge by remember { mutableStateOf(SettingsLogic.ambientNudge()) }
+    var shiftStep by remember { mutableIntStateOf(0) }
+    val pixelShiftOffset = if (settings.shift) SettingsLogic.pixelShift(shiftStep) else 0 to 0
 
     var toastMessage by remember { mutableStateOf<String?>(null) }
     var toastJob by remember { mutableStateOf<Job?>(null) }
@@ -216,7 +222,18 @@ fun HalftoneApp(
         }
     }
 
-    LaunchedEffect(settings.motion) {
+    LaunchedEffect(settings.shift) {
+        if (!settings.shift) {
+            shiftStep = 0
+            return@LaunchedEffect
+        }
+        while (true) {
+            delay(3L * 60_000L)
+            shiftStep++
+        }
+    }
+
+    LaunchedEffect(settings.motion, settings.ambient, activeLayer, movingTile) {
         while (true) {
             val current = ZonedDateTime.now()
             val tMs = System.currentTimeMillis()
@@ -225,9 +242,26 @@ fun HalftoneApp(
             now = current
             if (current.minute != lastMinute) {
                 lastMinute = current.minute
-                if (MotionMode.byId(settings.motion) == MotionMode.EINK) {
+                if (MotionMode.byId(settings.motion) != MotionMode.STILL &&
+                    (MotionMode.byId(settings.motion) == MotionMode.EINK || activeLayer == ActiveLayer.AMBIENT)
+                ) {
                     flashNonce++
                 }
+                if (activeLayer == ActiveLayer.AMBIENT) {
+                    ambientNudge = SettingsLogic.ambientNudge()
+                }
+            }
+            val idleMins = settings.ambient.toLongOrNull()
+            if (activeLayer == ActiveLayer.HOME &&
+                movingTile == null &&
+                idleMins != null &&
+                idleMins > 0L &&
+                tMs - lastInteractionMs >= idleMins * 60_000L
+            ) {
+                movingTile = null
+                ambientNudge = SettingsLogic.ambientNudge()
+                flashNonce++
+                activeLayer = ActiveLayer.AMBIENT
             }
             delay(1000L)
         }
@@ -366,10 +400,36 @@ fun HalftoneApp(
         }
     }
 
+    fun enterAmbient() {
+        movingTile = null
+        ambientNudge = SettingsLogic.ambientNudge()
+        flashNonce++
+        activeLayer = ActiveLayer.AMBIENT
+    }
+
+    fun exitAmbient() {
+        val nowTs = System.currentTimeMillis()
+        sessionStartMs = nowTs
+        lastTickMs = nowTs
+        lastInteractionMs = nowTs
+        activeLayer = ActiveLayer.HOME
+        homeFocusToken++
+    }
+
     TvStageLayout(
         palette = palette,
         modifier = Modifier.onPreviewKeyEvent { ev ->
             if (ev.type != KeyEventType.KeyDown || ev.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent false
+            lastInteractionMs = System.currentTimeMillis()
+            if (activeLayer == ActiveLayer.AMBIENT) {
+                return@onPreviewKeyEvent when (ev.key) {
+                    Key.VolumeUp, Key.VolumeDown, Key.VolumeMute -> false
+                    else -> {
+                        exitAmbient()
+                        true
+                    }
+                }
+            }
             when (ev.key) {
                 Key.Menu, Key.Settings, Key.S -> {
                     val isTypingOverlay = activeLayer == ActiveLayer.PLACE ||
@@ -416,6 +476,10 @@ fun HalftoneApp(
                             homeFocusToken++
                             true
                         }
+                        settings.backStartsAmbient -> {
+                            enterAmbient()
+                            true
+                        }
                         else -> false
                     }
                 }
@@ -429,15 +493,17 @@ fun HalftoneApp(
             rendererOverride = rendererOverride,
         )
 
-        HomeScreen(
-            settings = settings,
-            profile = activeProfile,
-            placeName = activePlace.name,
-            weatherState = weatherState,
-            sunToday = sunToday,
-            sunsetText = sunsetText,
-            calendarLine = calendarLine,
-            installedApps = installedApps,
+        if (activeLayer != ActiveLayer.AMBIENT) {
+            HomeScreen(
+                settings = settings,
+                profile = activeProfile,
+                placeName = activePlace.name,
+                weatherState = weatherState,
+                sunToday = sunToday,
+                sunsetText = sunsetText,
+                calendarLine = calendarLine,
+                pixelShiftOffset = pixelShiftOffset,
+                installedApps = installedApps,
             iconPrinter = iconPrinter,
             movingTile = movingTile,
             previewPart = previewPart,
@@ -490,6 +556,7 @@ fun HalftoneApp(
                 activeLayer = ActiveLayer.WHO
             },
         )
+        }
 
         if (activeLayer == ActiveLayer.SETTINGS) {
             SettingsOverlay(
@@ -523,6 +590,12 @@ fun HalftoneApp(
                 onOpenWho = { activeLayer = ActiveLayer.WHO },
                 onOpenPinnedApps = { activeLayer = ActiveLayer.PINNED_APPS },
                 onOpenAddApps = { activeLayer = ActiveLayer.ADD_APP },
+                onOpenDreamSettings = {
+                    if (!DeviceInfoProvider.openDreamSettings(context)) {
+                        showToast("Couldn't open screensaver settings")
+                    }
+                },
+                onStartAmbient = { enterAmbient() },
                 onRenameProfile = { target ->
                     textPrompt = TextPromptState(
                         title = "Rename profile",
@@ -791,6 +864,20 @@ fun HalftoneApp(
                     }
                 },
                 onClose = { activeLayer = ActiveLayer.SETTINGS },
+            )
+        }
+
+        if (activeLayer == ActiveLayer.AMBIENT) {
+            AmbientOverlay(
+                now = displayNow,
+                h24 = settings.h24,
+                unit = settings.unit,
+                placeName = activePlace.name,
+                forecast = wx,
+                showWeather = settings.show[io.github.ranjandas.halftone.core.HomeSection.WEATHER.key] != false,
+                nudgeDp = ambientNudge,
+                showHint = true,
+                onAnyInteraction = { exitAmbient() },
             )
         }
 
