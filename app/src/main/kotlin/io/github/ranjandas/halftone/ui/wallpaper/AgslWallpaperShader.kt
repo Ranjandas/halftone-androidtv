@@ -181,6 +181,7 @@ fun AgslWallpaperLayer(
     palette: HalftoneColors,
     blobs: List<BlobPose>,
     fallOffset: Float,
+    inkAlpha: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
     val shader = remember { RuntimeShader(HALFTONE_AGSL_SRC) }
@@ -213,7 +214,7 @@ fun AgslWallpaperLayer(
         shader.setFloatUniform("uStep", state.stepPx)
         shader.setFloatUniform("uRotRad", (state.rotationDeg * PI / 180.0).toFloat())
         shader.setFloatUniform("uFallOffset", fallOffset)
-        shader.setFloatUniform("uBlobOpacity", palette.blobOpacity)
+        shader.setFloatUniform("uBlobOpacity", palette.blobOpacity * inkAlpha.coerceIn(0f, 1f))
         shader.setFloatUniform("uFibreOpacity", palette.fibreOpacity)
         shader.setFloatUniform("uWarm", if (state.warmNightTint) 1f else 0f)
 

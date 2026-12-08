@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ranjandas.halftone.core.ClockAndEdition
 import io.github.ranjandas.halftone.core.DayPart
 import io.github.ranjandas.halftone.core.DayPartCalculator
 import io.github.ranjandas.halftone.core.HalftoneStore
@@ -60,6 +61,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
 enum class ActiveLayer {
     HOME,
@@ -165,25 +167,46 @@ fun HalftoneApp(
         }
     }
 
-    val displayHour = previewPart?.let { DayPartCalculator.dayPartMiddle(it) / 60 } ?: now.hour
-    val displayMinute = previewPart?.let { DayPartCalculator.dayPartMiddle(it) % 60 } ?: now.minute
+    val wx = weatherState.cache?.data
+    val todayIso = now.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
+    val sunToday = DayPartCalculator.sunTimes(wx?.days, wx?.sunrise, wx?.sunset, todayIso)
+    val sunsetIso = wx?.let { f ->
+        val i = f.days.indexOf(todayIso)
+        if (i >= 0) f.sunset.getOrNull(i) else f.sunset.firstOrNull()
+    }
+    val sunsetText = sunsetIso?.let { ClockAndEdition.formatLocalTime(it, settings.h24) }.orEmpty()
+
+    val previewMins = previewPart?.let { DayPartCalculator.dayPartMiddle(it, sun = sunToday) }
+    val displayHour = previewMins?.div(60) ?: now.hour
+    val displayMinute = previewMins?.rem(60) ?: now.minute
 
     val resolvedThemeId = DayPartCalculator.resolveThemeId(
         choice = settings.theme,
         hour = displayHour,
         minute = displayMinute,
-        sun = null,
+        sun = sunToday,
         themes = settings.dayThemes,
     )
+    var lastShownThemeId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(resolvedThemeId, settings.theme, activeLayer) {
+        if (lastShownThemeId != null &&
+            lastShownThemeId != resolvedThemeId &&
+            settings.theme == "auto" &&
+            activeLayer == ActiveLayer.HOME
+        ) {
+            flashNonce++
+        }
+        lastShownThemeId = resolvedThemeId
+    }
     val theme = HalftoneThemes.get(resolvedThemeId)
     val palette = rememberAnimatedHalftonePalette(theme)
 
     val chosenPattern = WallpaperPattern.byId(settings.pattern)
     val resolvedPattern = PatternResolver.resolvePattern(
         choice = chosenPattern,
-        weatherIcon = "sun",
+        weatherIcon = wx?.i ?: "pc",
         baseRotationDeg = chosenPattern.defaultRotationDeg,
-        isDay = true,
+        isDay = wx?.isDay ?: true,
     )
     val motionMode = MotionMode.byId(settings.motion)
     val patternSize = PatternSize.byId(settings.psize)
@@ -193,6 +216,29 @@ fun HalftoneApp(
         fromHour = settings.quietFrom.toIntOrNull() ?: 22,
         toHour = settings.quietTo.toIntOrNull() ?: 5,
     )
+
+    val weatherLookKey = if (wx != null && chosenPattern == WallpaperPattern.WEATHER) {
+        "${resolvedPattern.pattern.id}|${resolvedPattern.rotationDeg}|${resolvedPattern.fall.id}"
+    } else {
+        null
+    }
+    var weatherFadeNonce by remember { mutableIntStateOf(0) }
+    var lastWeatherLook by remember { mutableStateOf<String?>(null) }
+    var lastWeatherPatternChoice by remember { mutableStateOf(chosenPattern) }
+    LaunchedEffect(weatherLookKey, chosenPattern) {
+        if (chosenPattern != WallpaperPattern.WEATHER) {
+            lastWeatherLook = null
+        } else if (weatherLookKey != null) {
+            if (lastWeatherPatternChoice == WallpaperPattern.WEATHER &&
+                lastWeatherLook != null &&
+                lastWeatherLook != weatherLookKey
+            ) {
+                weatherFadeNonce++
+            }
+            lastWeatherLook = weatherLookKey
+        }
+        lastWeatherPatternChoice = chosenPattern
+    }
 
     val wallpaperState = WallpaperState(
         theme = theme,
@@ -243,6 +289,7 @@ fun HalftoneApp(
     ) {
         HalftoneWallpaper(
             state = wallpaperState,
+            weatherFadeNonce = weatherFadeNonce,
             rendererOverride = rendererOverride,
         )
 
@@ -251,6 +298,8 @@ fun HalftoneApp(
             profile = activeProfile,
             placeName = activePlace.name,
             weatherState = weatherState,
+            sunToday = sunToday,
+            sunsetText = sunsetText,
             installedApps = installedApps,
             iconPrinter = iconPrinter,
             movingTile = movingTile,
@@ -313,6 +362,8 @@ fun HalftoneApp(
                 profile = activeProfile,
                 settings = settings,
                 aboutInfo = aboutInfo,
+                sunToday = sunToday,
+                liveForecast = wx,
                 previewPart = previewPart,
                 previewLate = previewLate,
                 onUpdateSettings = { transform ->

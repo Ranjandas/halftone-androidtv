@@ -10,10 +10,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.ranjandas.halftone.core.DayPart
+import io.github.ranjandas.halftone.core.ForecastData
 import io.github.ranjandas.halftone.core.HalftoneStore
 import io.github.ranjandas.halftone.core.HalftoneThemes
 import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.core.ProfileSettings
+import io.github.ranjandas.halftone.core.SunTimes
 import io.github.ranjandas.halftone.data.AppAboutInfo
 import io.github.ranjandas.halftone.ui.theme.HalftoneColors
 import io.github.ranjandas.halftone.ui.theme.TvStageLayout
@@ -140,7 +142,74 @@ class SettingsOverlayTest {
         composeRule.onNodeWithTag("open_home_settings").performScrollTo().performClick()
         assertEquals(1, homeSettingsOpened)
 
+        composeRule.onNodeWithTag("daypart_note").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Fixed times until the weather loads").assertExists()
+
         composeRule.onNodeWithTag("settings_done").performScrollTo().performClick()
         assertEquals(1, closedCount)
+    }
+
+    @Test
+    fun `follows sunrise and sunset times when sunToday is provided`() {
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+        val forecast = ForecastData(
+            t = 22,
+            c = "Clear",
+            i = "sun",
+            isDay = false,
+            hi = 25,
+            lo = 14,
+            h = 50,
+            w = 10,
+            d = emptyList(),
+        )
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                SettingsOverlay(
+                    store = HalftoneStore(),
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    settings = ProfileSettings(),
+                    aboutInfo = AppAboutInfo(
+                        versionName = "0.2.0",
+                        versionCode = 2,
+                        buildDate = "2026-12-08",
+                        buildTimestamp = "2026-12-08T09:00:00Z",
+                        gitSha = "abc1234",
+                        buildType = "Debug",
+                        isDefaultHomeLauncher = false,
+                        deviceModel = "TV",
+                        androidVersion = "13",
+                        apiLevel = 33,
+                        displayResolution = "1920×1080",
+                        refreshRateHz = 60,
+                        rendererKind = WallpaperRendererKind.AGSL_SHADER,
+                        repoUrl = "https://github.com/Ranjandas/halftone-androidtv",
+                        guideUrl = "https://ranjandas.github.io/halftone-androidtv/guide.html",
+                    ),
+                    sunToday = SunTimes(riseMinutes = 360, setMinutes = 1200),
+                    liveForecast = forecast,
+                    previewPart = null,
+                    previewLate = false,
+                    onUpdateSettings = {},
+                    onResetProfile = {},
+                    onPreviewPartChange = {},
+                    onPreviewLateChange = {},
+                    onOpenPlacePicker = {},
+                    onOpenHomeSettings = {},
+                    onOpenDeviceSettings = {},
+                    onFlash = {},
+                    onToast = {},
+                    onClose = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("daypart_note").performScrollTo().assertExists()
+        composeRule.onNodeWithText("Times follow sunrise and sunset in Melbourne").assertExists()
+        composeRule.onNodeWithText("Dawn · from 5:15 am").assertExists()
+        composeRule.onNodeWithText("Day · from 8:00 am").assertExists()
+        composeRule.onNodeWithText("Golden hour · from 6:30 pm").assertExists()
+        composeRule.onNodeWithText("Night · from 8:30 pm").assertExists()
     }
 }

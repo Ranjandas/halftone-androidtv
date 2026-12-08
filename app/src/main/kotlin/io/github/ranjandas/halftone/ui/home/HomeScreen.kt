@@ -64,6 +64,7 @@ import io.github.ranjandas.halftone.core.MotionMode
 import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.core.ProfileSettings
 import io.github.ranjandas.halftone.core.SettingsLogic
+import io.github.ranjandas.halftone.core.SunTimes
 import io.github.ranjandas.halftone.core.WeatherModel
 import io.github.ranjandas.halftone.core.WeatherStatusState
 import io.github.ranjandas.halftone.core.colorMix
@@ -91,6 +92,9 @@ fun HomeScreen(
     profile: ProfileInfo,
     placeName: String,
     weatherState: WeatherUiState = WeatherUiState(),
+    sunToday: SunTimes? = null,
+    sunsetText: String = "",
+    calendarLine: String = "",
     installedApps: List<AndroidAppEntry>,
     iconPrinter: HalftoneIconPrinter,
     movingTile: String?,
@@ -112,11 +116,11 @@ fun HomeScreen(
     val iconStyle = IconStyle.byId(settings.icons)
     val show = settings.show
 
-    val displayTime = remember(now, previewPart) {
+    val displayTime = remember(now, previewPart, sunToday) {
         if (previewPart == null) {
             now
         } else {
-            val mins = DayPartCalculator.dayPartMiddle(previewPart, sun = null)
+            val mins = DayPartCalculator.dayPartMiddle(previewPart, sun = sunToday)
             now.withHour(mins / 60).withMinute(mins % 60)
         }
     }
@@ -186,6 +190,7 @@ fun HomeScreen(
 
                 Text(
                     modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
                     text = buildAnnotatedString {
                         withStyle(SpanStyle(color = palette.soft, fontSize = 24.sp)) {
                             append("Word of the day ")
@@ -207,6 +212,33 @@ fun HomeScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+
+                if (calendarLine.isNotEmpty() || sunsetText.isNotEmpty()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        if (calendarLine.isNotEmpty()) {
+                            Text(
+                                text = calendarLine,
+                                fontSize = 24.sp,
+                                color = palette.soft,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("edition_calendar"),
+                            )
+                        }
+                        if (sunsetText.isNotEmpty()) {
+                            Text(
+                                text = "Sunset $sunsetText",
+                                fontSize = 24.sp,
+                                color = palette.soft,
+                                maxLines = 1,
+                                modifier = Modifier.testTag("edition_sunset"),
+                            )
+                        }
+                    }
+                }
             }
         }
 
