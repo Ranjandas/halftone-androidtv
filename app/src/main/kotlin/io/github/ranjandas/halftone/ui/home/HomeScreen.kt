@@ -49,6 +49,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -63,8 +64,11 @@ import io.github.ranjandas.halftone.core.MotionMode
 import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.core.ProfileSettings
 import io.github.ranjandas.halftone.core.SettingsLogic
+import io.github.ranjandas.halftone.core.WeatherModel
+import io.github.ranjandas.halftone.core.WeatherStatusState
 import io.github.ranjandas.halftone.core.colorMix
 import io.github.ranjandas.halftone.data.AndroidAppEntry
+import io.github.ranjandas.halftone.data.WeatherUiState
 import io.github.ranjandas.halftone.ui.components.HalftoneFocusable
 import io.github.ranjandas.halftone.ui.components.HalftoneVectorIcon
 import io.github.ranjandas.halftone.ui.components.LocalHalftoneFocused
@@ -73,8 +77,10 @@ import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
 import io.github.ranjandas.halftone.ui.theme.HalftoneTypography
 import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
 import io.github.ranjandas.halftone.ui.theme.STAGE_HEIGHT
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle as JavaTextStyle
 import java.util.Locale
 
 private val DATE_FORMATTER = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())
@@ -84,6 +90,7 @@ fun HomeScreen(
     settings: ProfileSettings,
     profile: ProfileInfo,
     placeName: String,
+    weatherState: WeatherUiState = WeatherUiState(),
     installedApps: List<AndroidAppEntry>,
     iconPrinter: HalftoneIconPrinter,
     movingTile: String?,
@@ -336,8 +343,12 @@ fun HomeScreen(
             }
 
             if (show[HomeSection.WEATHER.key] != false) {
-                WeatherCardPlaceholder(
+                WeatherCard(
                     placeName = placeName,
+                    weatherState = weatherState,
+                    unit = settings.unit,
+                    h24 = settings.h24,
+                    nowMs = now.toInstant().toEpochMilli(),
                     showForecast = show[HomeSection.FORECAST.key] != false,
                 )
             }
@@ -444,11 +455,23 @@ fun HomeScreen(
 }
 
 @Composable
-private fun WeatherCardPlaceholder(
+private fun WeatherCard(
     placeName: String,
+    weatherState: WeatherUiState,
+    unit: String,
+    h24: Boolean,
+    nowMs: Long,
     showForecast: Boolean,
 ) {
     val palette = LocalHalftonePalette.current
+    val data = weatherState.cache?.data
+    val status = WeatherModel.weatherStatus(
+        cache = weatherState.cache,
+        failed = weatherState.failed,
+        nowMs = nowMs,
+        h24 = h24,
+    )
+
     Column(
         modifier = Modifier
             .width(580.dp)
@@ -471,9 +494,10 @@ private fun WeatherCardPlaceholder(
                 color = palette.ink,
             )
             Text(
-                text = "Live weather in v0.2.0",
+                text = status.text,
                 fontSize = 22.sp,
                 color = palette.soft,
+                modifier = Modifier.testTag("weather_status"),
             )
         }
 
@@ -481,43 +505,107 @@ private fun WeatherCardPlaceholder(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(32.dp),
         ) {
-            HalftoneVectorIcon(
-                key = "pc",
-                tint = palette.c3,
-                modifier = Modifier.size(100.dp),
-            )
+            if (data != null) {
+                HalftoneVectorIcon(
+                    key = data.i,
+                    tint = palette.c3,
+                    modifier = Modifier.size(100.dp),
+                )
+            } else {
+                Box(modifier = Modifier.size(100.dp))
+            }
             Column {
                 Text(
-                    text = "–",
+                    text = data?.let { ClockAndEdition.temperature(it.t.toDouble(), unit) } ?: "–",
                     fontFamily = HalftoneTypography.Literata,
                     fontSize = 92.sp,
                     lineHeight = 92.sp,
                     fontWeight = FontWeight.Light,
+                    style = TextStyle(fontFeatureSettings = "tnum, lnum"),
                     color = palette.ink,
                 )
-                Text(
-                    text = "Open-Meteo + MET Norway",
-                    fontSize = 24.sp,
-                    color = palette.soft,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+                val cond = data?.c ?: if (status.state == WeatherStatusState.NONE) "No connection" else ""
+                if (cond.isNotEmpty()) {
+                    Text(
+                        text = cond,
+                        fontSize = 30.sp,
+                        color = palette.soft,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
             }
         }
 
+        if (data != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                val hi = ClockAndEdition.temperature(data.hi.toDouble(), unit)
+                val lo = ClockAndEdition.temperature(data.lo.toDouble(), unit)
+                Text(text = "H $hi  L $lo", fontSize = 24.sp, color = palette.soft)
+                Text(text = "Humidity ${data.h}%", fontSize = 24.sp, color = palette.soft)
+                Text(
+                    text = "Wind ${ClockAndEdition.windSpeed(data.w.toDouble(), unit)}",
+                    fontSize = 24.sp,
+                    color = palette.soft,
+                )
+            }
+        } else {
+            Text(
+                text = "Weather by Open-Meteo",
+                fontSize = 24.sp,
+                color = palette.soft,
+            )
+        }
+
+        val credit = if (data?.provider == "MET Norway") {
+            "Weather data by MET Norway"
+        } else {
+            "Weather data by Open-Meteo.com"
+        }
         Text(
-            text = "Weather data by Open-Meteo.com",
+            text = credit,
             fontSize = 18.sp,
             color = palette.soft,
         )
 
         if (showForecast) {
             HorizontalDivider(thickness = 1.5.dp, color = palette.line)
-            Text(
-                text = "5-day forecast & sunrise/sunset connect in Milestone 2",
-                fontSize = 21.sp,
-                color = palette.soft,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+            if (data != null && data.d.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    data.d.take(5).forEach { day ->
+                        val shortDay = runCatching {
+                            LocalDate.parse(day.date).dayOfWeek.getDisplayName(JavaTextStyle.SHORT, Locale.getDefault())
+                        }.getOrDefault(day.date)
+                        val hi = ClockAndEdition.temperature(day.hi.toDouble(), unit)
+                        val lo = ClockAndEdition.temperature(day.lo.toDouble(), unit)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(text = shortDay, fontSize = 22.sp, color = palette.soft)
+                            HalftoneVectorIcon(
+                                key = day.icon,
+                                tint = palette.ink,
+                                modifier = Modifier.size(36.dp),
+                            )
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(color = palette.ink)) { append("$hi ") }
+                                    withStyle(SpanStyle(color = palette.soft)) { append(lo) }
+                                },
+                                fontSize = 22.sp,
+                                style = TextStyle(fontFeatureSettings = "tnum, lnum"),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

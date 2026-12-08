@@ -39,13 +39,16 @@ import io.github.ranjandas.halftone.core.HalftoneThemes
 import io.github.ranjandas.halftone.core.MotionMode
 import io.github.ranjandas.halftone.core.PatternResolver
 import io.github.ranjandas.halftone.core.PatternSize
+import io.github.ranjandas.halftone.core.Place
 import io.github.ranjandas.halftone.core.SettingsLogic
 import io.github.ranjandas.halftone.core.WallpaperPattern
 import io.github.ranjandas.halftone.data.AppRepository
 import io.github.ranjandas.halftone.data.DeviceInfoProvider
 import io.github.ranjandas.halftone.data.SettingsRepository
+import io.github.ranjandas.halftone.data.WeatherRepository
 import io.github.ranjandas.halftone.ui.home.HomeScreen
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
+import io.github.ranjandas.halftone.ui.overlays.PlacePickerOverlay
 import io.github.ranjandas.halftone.ui.settings.SettingsOverlay
 import io.github.ranjandas.halftone.ui.theme.TvStageLayout
 import io.github.ranjandas.halftone.ui.theme.rememberAnimatedHalftonePalette
@@ -61,23 +64,47 @@ import java.time.ZonedDateTime
 enum class ActiveLayer {
     HOME,
     SETTINGS,
+    PLACE,
 }
 
 @Composable
 fun HalftoneApp(
     settingsRepository: SettingsRepository,
     appRepository: AppRepository,
+    weatherRepository: WeatherRepository? = null,
     rendererOverride: WallpaperRendererKind? = null,
 ) {
     val context = LocalContext.current
+    val resolvedWeatherRepo = remember(weatherRepository, context) {
+        weatherRepository ?: WeatherRepository(context)
+    }
+
     val store by settingsRepository.storeFlow.collectAsState(initial = HalftoneStore())
     val installedApps by appRepository.installedApps.collectAsState()
+    val weatherState by resolvedWeatherRepo.state.collectAsState()
     val scope = rememberCoroutineScope()
     val iconPrinter = remember { HalftoneIconPrinter() }
+
+    val activePlace = store.place ?: SettingsLogic.DEFAULT_PLACE
 
     DisposableEffect(appRepository) {
         appRepository.startWatching()
         onDispose { appRepository.stopWatching() }
+    }
+
+    DisposableEffect(resolvedWeatherRepo, activePlace) {
+        val unregister = resolvedWeatherRepo.registerConnectivityCallback(context) {
+            scope.launch { resolvedWeatherRepo.refreshIfNeeded(activePlace, force = true) }
+        }
+        onDispose { unregister() }
+    }
+
+    LaunchedEffect(activePlace) {
+        resolvedWeatherRepo.loadCached(activePlace)
+        while (true) {
+            resolvedWeatherRepo.refreshIfNeeded(activePlace, force = false)
+            delay(60_000L)
+        }
     }
 
     val initialApps = remember(installedApps) {
@@ -198,6 +225,10 @@ fun HalftoneApp(
                             movingTile = null
                             true
                         }
+                        activeLayer == ActiveLayer.PLACE -> {
+                            activeLayer = ActiveLayer.SETTINGS
+                            true
+                        }
                         activeLayer != ActiveLayer.HOME -> {
                             activeLayer = ActiveLayer.HOME
                             homeFocusToken++
@@ -218,7 +249,8 @@ fun HalftoneApp(
         HomeScreen(
             settings = settings,
             profile = activeProfile,
-            placeName = store.place?.name ?: SettingsLogic.DEFAULT_PLACE.name,
+            placeName = activePlace.name,
+            weatherState = weatherState,
             installedApps = installedApps,
             iconPrinter = iconPrinter,
             movingTile = movingTile,
@@ -297,6 +329,7 @@ fun HalftoneApp(
                 },
                 onPreviewPartChange = { previewPart = it },
                 onPreviewLateChange = { previewLate = it },
+                onOpenPlacePicker = { activeLayer = ActiveLayer.PLACE },
                 onOpenHomeSettings = {
                     if (!DeviceInfoProvider.openHomeSettings(context)) {
                         showToast("Couldn't open Home app settings")
@@ -313,6 +346,26 @@ fun HalftoneApp(
                     activeLayer = ActiveLayer.HOME
                     homeFocusToken++
                 },
+            )
+        }
+
+        if (activeLayer == ActiveLayer.PLACE) {
+            PlacePickerOverlay(
+                currentPlaceName = activePlace.name,
+                motionMode = motionMode,
+                onSearch = { q -> resolvedWeatherRepo.searchPlaces(q) },
+                onDetect = { resolvedWeatherRepo.detectPlace() },
+                onPickPlace = { picked ->
+                    val nextPlace = Place(name = picked.name, lat = picked.lat, lon = picked.lon)
+                    scope.launch {
+                        settingsRepository.updateStore { it.copy(place = nextPlace) }
+                        resolvedWeatherRepo.clearForPlaceChange(nextPlace)
+                        resolvedWeatherRepo.refreshIfNeeded(nextPlace, force = true)
+                    }
+                    showToast("Weather for ${picked.name}")
+                    activeLayer = ActiveLayer.SETTINGS
+                },
+                onClose = { activeLayer = ActiveLayer.SETTINGS },
             )
         }
 

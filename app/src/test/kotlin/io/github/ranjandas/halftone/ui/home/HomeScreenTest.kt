@@ -13,10 +13,14 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
+import io.github.ranjandas.halftone.core.DailyForecast
+import io.github.ranjandas.halftone.core.ForecastData
 import io.github.ranjandas.halftone.core.HalftoneThemes
 import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.core.ProfileSettings
 import io.github.ranjandas.halftone.core.SettingsLogic
+import io.github.ranjandas.halftone.core.WeatherCache
+import io.github.ranjandas.halftone.data.WeatherUiState
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
 import io.github.ranjandas.halftone.ui.theme.HalftoneColors
 import io.github.ranjandas.halftone.ui.theme.TvStageLayout
@@ -144,5 +148,58 @@ class HomeScreenTest {
         composeRule.waitForIdle()
         assertEquals(null, movingTile)
         assertTrue("YouTube" in settingsState.hidden)
+    }
+
+    @Test
+    fun `renders live weather forecast card and 5-day strip`() {
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+        val now = ZonedDateTime.of(2026, 12, 8, 9, 41, 0, 0, ZoneId.of("UTC"))
+        val forecast = ForecastData(
+            t = 22,
+            c = "Partly cloudy",
+            i = "pc",
+            isDay = true,
+            hi = 25,
+            lo = 14,
+            h = 57,
+            w = 14,
+            d = listOf(
+                DailyForecast("sun", 27, 15, "2026-12-09"),
+                DailyForecast("rain", 19, 12, "2026-12-10"),
+            ),
+        )
+        val cache = WeatherCache("-37.81,144.96", now.toInstant().toEpochMilli(), forecast)
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                HomeScreen(
+                    settings = ProfileSettings(order = listOf("YouTube")),
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    placeName = "Melbourne",
+                    weatherState = WeatherUiState(cache = cache),
+                    installedApps = emptyList(),
+                    iconPrinter = HalftoneIconPrinter(),
+                    movingTile = null,
+                    previewPart = null,
+                    previewLate = false,
+                    now = now,
+                    sessionSeconds = 0L,
+                    initialFocusToken = 0,
+                    onOpenApp = {},
+                    onStartMove = {},
+                    onMoveStep = { _, _ -> },
+                    onEndMove = { _, _ -> },
+                    onOpenSettings = {},
+                    onOpenProfiles = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("22°").assertExists()
+        composeRule.onNodeWithText("Partly cloudy").assertExists()
+        composeRule.onNodeWithText("H 25°  L 14°").assertExists()
+        composeRule.onNodeWithText("Humidity 57%").assertExists()
+        composeRule.onNodeWithText("Wind 14 km/h").assertExists()
+        composeRule.onNodeWithText("Weather data by Open-Meteo.com").assertExists()
     }
 }

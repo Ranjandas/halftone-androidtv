@@ -62,7 +62,9 @@ import io.github.ranjandas.halftone.core.colorMix
 import io.github.ranjandas.halftone.core.withAlpha
 import io.github.ranjandas.halftone.data.AppAboutInfo
 import io.github.ranjandas.halftone.ui.components.HalftoneFocusable
+import io.github.ranjandas.halftone.ui.components.HalftoneVectorIcon
 import io.github.ranjandas.halftone.ui.components.QrCodeView
+import io.github.ranjandas.halftone.ui.components.rememberTileIconColor
 import io.github.ranjandas.halftone.ui.theme.HalftoneTypography
 import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
 import kotlin.math.hypot
@@ -79,6 +81,7 @@ fun SettingsOverlay(
     onResetProfile: () -> Unit,
     onPreviewPartChange: (DayPart?) -> Unit,
     onPreviewLateChange: (Boolean) -> Unit,
+    onOpenPlacePicker: () -> Unit = {},
     onOpenHomeSettings: () -> Unit,
     onOpenDeviceSettings: () -> Unit,
     onFlash: () -> Unit,
@@ -555,6 +558,42 @@ fun SettingsOverlay(
                                 }
                             }
                         },
+                    )
+                    PreferencePairRow(
+                        left = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Weather location", fontSize = 26.sp, color = palette.ink)
+                                HalftoneFocusable(
+                                    onClick = onOpenPlacePicker,
+                                    cornerRadius = 999.dp,
+                                    tinted = false,
+                                    motionMode = motionMode,
+                                    modifier = Modifier.testTag("open_place_picker"),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        HalftoneVectorIcon(
+                                            key = "pin",
+                                            tint = rememberTileIconColor(palette.accent),
+                                            modifier = Modifier.size(26.dp),
+                                        )
+                                        Text(
+                                            text = "$placeName · Change",
+                                            fontSize = 23.sp,
+                                            color = palette.ink,
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        right = {},
                     )
                 }
             }
