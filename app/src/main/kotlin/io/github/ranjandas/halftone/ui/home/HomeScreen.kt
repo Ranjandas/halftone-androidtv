@@ -70,6 +70,7 @@ import io.github.ranjandas.halftone.core.ProfileSettings
 import io.github.ranjandas.halftone.core.RowMode
 import io.github.ranjandas.halftone.core.SettingsLogic
 import io.github.ranjandas.halftone.core.SunTimes
+import io.github.ranjandas.halftone.core.TvInputItem
 import io.github.ranjandas.halftone.core.WeatherModel
 import io.github.ranjandas.halftone.core.WeatherStatusState
 import io.github.ranjandas.halftone.core.colorMix
@@ -101,6 +102,7 @@ fun HomeScreen(
     sunsetText: String = "",
     calendarLine: String = "",
     pixelShiftOffset: Pair<Int, Int> = 0 to 0,
+    tvInputs: List<TvInputItem> = emptyList(),
     installedApps: List<AndroidAppEntry>,
     iconPrinter: HalftoneIconPrinter,
     movingTile: String?,
@@ -110,6 +112,7 @@ fun HomeScreen(
     sessionSeconds: Long,
     initialFocusToken: Int,
     onOpenApp: (String) -> Unit,
+    onOpenInput: (TvInputItem) -> Unit = {},
     onStartMove: (String) -> Unit,
     onMoveStep: (String, Char) -> Unit,
     onEndMove: (String, Boolean) -> Unit,
@@ -570,6 +573,60 @@ fun HomeScreen(
                                         fontSize = 24.sp,
                                         color = palette.ink,
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (show[HomeSection.INPUTS.key] != false && tvInputs.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(
+                        text = "Inputs",
+                        fontSize = 30.sp,
+                        color = palette.soft,
+                        modifier = Modifier.testTag("inputs_heading"),
+                    )
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        contentPadding = PaddingValues(10.dp),
+                    ) {
+                        itemsIndexed(tvInputs, key = { _, item -> item.id }) { index, item ->
+                            val hiColor = palette.processColor(index + 2)
+                            HalftoneFocusable(
+                                onClick = { onOpenInput(item) },
+                                accentColor = hiColor,
+                                cornerRadius = 24.dp,
+                                tinted = true,
+                                motionMode = motionMode,
+                                modifier = Modifier.testTag("input_tile_${item.key}"),
+                            ) {
+                                val focused = LocalHalftoneFocused.current
+                                val iconTint = rememberTileIconColor(hiColor, focused)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 28.dp, vertical = 16.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    HalftoneVectorIcon(
+                                        key = "hdmi",
+                                        tint = iconTint,
+                                        modifier = Modifier.size(34.dp),
+                                    )
+                                    Text(
+                                        text = item.label,
+                                        fontSize = 24.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = palette.ink,
+                                    )
+                                    if (item.detail.isNotEmpty()) {
+                                        Text(
+                                            text = item.detail,
+                                            fontSize = 24.sp,
+                                            color = palette.soft,
+                                        )
+                                    }
                                 }
                             }
                         }
