@@ -1,0 +1,301 @@
+package io.github.ranjandas.halftone.ui.components
+
+import androidx.compose.animation.core.SnapSpec
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import io.github.ranjandas.halftone.core.MotionMode
+import io.github.ranjandas.halftone.core.colorMix
+import io.github.ranjandas.halftone.core.withAlpha
+import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+val LocalHalftoneFocused = compositionLocalOf { false }
+
+/**
+ * Computes the resting icon colour for a tile carrying `--hi = accentColor`:
+ * `color-mix(in srgb, hi 80%, ink)` at rest, switching to `ink` on focus.
+ */
+@Composable
+fun rememberTileIconColor(accentColor: Color, focused: Boolean = LocalHalftoneFocused.current): Color {
+    val palette = LocalHalftonePalette.current
+    if (focused) return palette.ink
+    return Color(colorMix(accentColor.toArgb(), palette.ink.toArgb(), 0.80f))
+}
+
+/**
+ * Coloured e-ink TV focusable container matching `.f`, `.tint`, `.f:focus`, and `.moving` in `launcher.css`:
+ * - Resting: faint tint (`colorMix(hi 13%, card)` when [tinted], else `card`) + `2.dp` `rule` border.
+ * - Focused: `1.05x` scale, `colorMix(hi 62%, paper)` fill + `6.dp` radial halftone dot matrix in
+ *   `colorMix(hi 85%, ink)`, `2.dp` `ink` border, `4.dp` `paper` halo + `3.dp` outer ring + `10.dp` coloured drop lip.
+ * - Supports D-pad OK tap, 550ms long-press OK, pointer clicks, and optional [onKeyEvent] interception.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun HalftoneFocusable(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    accentColor: Color = LocalHalftonePalette.current.accent,
+    cornerRadius: Dp = 22.dp,
+    tinted: Boolean = true,
+    selected: Boolean = false,
+    isMoving: Boolean = false,
+    fillOverride: Color? = null,
+    contentColorOverride: Color? = null,
+    motionMode: MotionMode = MotionMode.CALM,
+    onLongClick: (() -> Unit)? = null,
+    onKeyEvent: ((KeyEvent) -> Boolean)? = null,
+    onFocusChanged: ((Boolean) -> Unit)? = null,
+    contentAlignment: Alignment = Alignment.Center,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val palette = LocalHalftonePalette.current
+    var focused by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var holdJob by remember { mutableStateOf<Job?>(null) }
+    var longPressTriggered by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            holdJob?.cancel()
+            holdJob = null
+        }
+    }
+
+    val targetScale = when {
+        isMoving -> 1.06f
+        focused -> 1.05f
+        else -> 1f
+    }
+    val targetLiftDp = if (isMoving) -14f else 0f
+
+    val animSpec = if (motionMode == MotionMode.STILL) SnapSpec<Float>() else tween(150)
+    val scale by animateFloatAsState(targetScale, animSpec, label = "focusScale")
+    val liftDp by animateFloatAsState(targetLiftDp, animSpec, label = "moveLift")
+
+    val hiArgb = accentColor.toArgb()
+    val paperArgb = palette.paper.toArgb()
+    val inkArgb = palette.ink.toArgb()
+    val cardArgb = palette.card.toArgb()
+
+    val baseFill = fillOverride ?: when {
+        focused -> Color(colorMix(hiArgb, paperArgb, 0.62f))
+        selected -> Color(colorMix(palette.accent.toArgb(), paperArgb, 0.55f))
+        tinted -> Color(colorMix(hiArgb, cardArgb, 0.13f))
+        else -> palette.card
+    }
+    val dotColor = Color(colorMix(hiArgb, inkArgb, 0.85f))
+    val outerRingColor = Color(colorMix(hiArgb, inkArgb, 0.70f))
+    val dropLipColor = Color(withAlpha(hiArgb, 0.45f))
+    val restingBorderColor = if (selected) palette.ink else palette.rule
+    val activeContentColor = when {
+        focused -> palette.ink
+        contentColorOverride != null -> contentColorOverride
+        else -> palette.ink
+    }
+
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .zIndex(if (isMoving || focused) 2f else 0f)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                translationY = liftDp.dp.toPx()
+            }
+            .drawBehind {
+                val rPx = cornerRadius.toPx()
+                val baseRect = Rect(0f, 0f, size.width, size.height)
+                val baseRoundRect = RoundRect(baseRect, CornerRadius(rPx, rPx))
+
+                if (focused) {
+                    // Drop lip shadow (0 10px 0 -2px color-mix(hi 45%, transparent))
+                    val lipInset = 2.dp.toPx()
+                    val lipDrop = 10.dp.toPx()
+                    drawRoundRect(
+                        color = dropLipColor,
+                        topLeft = Offset(lipInset, lipDrop),
+                        size = androidx.compose.ui.geometry.Size(
+                            (size.width - lipInset * 2f).coerceAtLeast(0f),
+                            size.height,
+                        ),
+                        cornerRadius = CornerRadius(rPx, rPx),
+                    )
+                    // Outer accent ring (7dp spread = 3dp ring outside 4dp paper halo)
+                    val outerSpread = 7.dp.toPx()
+                    drawRoundRect(
+                        color = outerRingColor,
+                        topLeft = Offset(-outerSpread, -outerSpread),
+                        size = androidx.compose.ui.geometry.Size(
+                            size.width + outerSpread * 2f,
+                            size.height + outerSpread * 2f,
+                        ),
+                        cornerRadius = CornerRadius(rPx + outerSpread, rPx + outerSpread),
+                    )
+                    // Paper halo (4dp spread)
+                    val paperSpread = 4.dp.toPx()
+                    drawRoundRect(
+                        color = palette.paper,
+                        topLeft = Offset(-paperSpread, -paperSpread),
+                        size = androidx.compose.ui.geometry.Size(
+                            size.width + paperSpread * 2f,
+                            size.height + paperSpread * 2f,
+                        ),
+                        cornerRadius = CornerRadius(rPx + paperSpread, rPx + paperSpread),
+                    )
+                }
+
+                // Card background
+                drawRoundRect(
+                    color = baseFill,
+                    cornerRadius = CornerRadius(rPx, rPx),
+                )
+
+                // Halftone dot matrix inside focused control (6dp grid, r = 1.1dp)
+                if (focused) {
+                    val clip = Path().apply { addRoundRect(baseRoundRect) }
+                    clipPath(clip, ClipOp.Intersect) {
+                        val step = 6.dp.toPx()
+                        val dotRadius = 1.15.dp.toPx()
+                        var y = step * 0.5f
+                        while (y < size.height) {
+                            var x = step * 0.5f
+                            while (x < size.width) {
+                                drawCircle(color = dotColor, radius = dotRadius, center = Offset(x, y))
+                                x += step
+                            }
+                            y += step
+                        }
+                    }
+                }
+
+                // Moving outline (3dp dashed ink outline offset 6dp)
+                if (isMoving) {
+                    val moveSpread = 6.dp.toPx()
+                    val dashLen = 10.dp.toPx()
+                    drawRoundRect(
+                        color = palette.ink,
+                        topLeft = Offset(-moveSpread, -moveSpread),
+                        size = androidx.compose.ui.geometry.Size(
+                            size.width + moveSpread * 2f,
+                            size.height + moveSpread * 2f,
+                        ),
+                        cornerRadius = CornerRadius(rPx + moveSpread, rPx + moveSpread),
+                        style = Stroke(
+                            width = 3.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLen, dashLen * 0.7f)),
+                        ),
+                    )
+                }
+            }
+            .drawWithContent {
+                drawContent()
+                val rPx = cornerRadius.toPx()
+                val borderW = 2.dp.toPx()
+                drawRoundRect(
+                    color = if (focused) palette.ink else restingBorderColor,
+                    cornerRadius = CornerRadius(rPx, rPx),
+                    style = Stroke(width = borderW),
+                )
+            }
+            .onPreviewKeyEvent { ev ->
+                if (onKeyEvent?.invoke(ev) == true) return@onPreviewKeyEvent true
+                val isOk = ev.key == Key.DirectionCenter ||
+                    ev.key == Key.Enter ||
+                    ev.key == Key.NumPadEnter ||
+                    ev.key == Key.Spacebar
+                if (!isOk) return@onPreviewKeyEvent false
+
+                when (ev.type) {
+                    KeyEventType.KeyDown -> {
+                        if (ev.nativeKeyEvent.repeatCount == 0) {
+                            holdJob?.cancel()
+                            longPressTriggered = false
+                            if (onLongClick != null) {
+                                holdJob = scope.launch {
+                                    delay(550L)
+                                    longPressTriggered = true
+                                    holdJob = null
+                                    onLongClick.invoke()
+                                }
+                            }
+                        }
+                        true
+                    }
+                    KeyEventType.KeyUp -> {
+                        holdJob?.cancel()
+                        holdJob = null
+                        if (!longPressTriggered) {
+                            onClick()
+                        }
+                        longPressTriggered = false
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .onFocusChanged { state ->
+                focused = state.isFocused
+                onFocusChanged?.invoke(state.isFocused)
+            }
+            .focusable(interactionSource = interactionSource)
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+        contentAlignment = contentAlignment,
+    ) {
+        CompositionLocalProvider(
+            LocalHalftoneFocused provides focused,
+            LocalContentColor provides activeContentColor,
+        ) {
+            content()
+        }
+    }
+}
