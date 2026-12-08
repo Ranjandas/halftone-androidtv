@@ -5,11 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -32,6 +28,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,16 +39,14 @@ import io.github.ranjandas.halftone.core.HalftoneThemes
 import io.github.ranjandas.halftone.core.MotionMode
 import io.github.ranjandas.halftone.core.PatternResolver
 import io.github.ranjandas.halftone.core.PatternSize
-import io.github.ranjandas.halftone.core.ProfileSettings
 import io.github.ranjandas.halftone.core.SettingsLogic
 import io.github.ranjandas.halftone.core.WallpaperPattern
 import io.github.ranjandas.halftone.data.AppRepository
+import io.github.ranjandas.halftone.data.DeviceInfoProvider
 import io.github.ranjandas.halftone.data.SettingsRepository
-import io.github.ranjandas.halftone.ui.components.HalftoneFocusable
 import io.github.ranjandas.halftone.ui.home.HomeScreen
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
-import io.github.ranjandas.halftone.ui.theme.HalftoneTypography
-import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
+import io.github.ranjandas.halftone.ui.settings.SettingsOverlay
 import io.github.ranjandas.halftone.ui.theme.TvStageLayout
 import io.github.ranjandas.halftone.ui.theme.rememberAnimatedHalftonePalette
 import io.github.ranjandas.halftone.ui.wallpaper.EInkFlashOverlay
@@ -73,20 +68,8 @@ fun HalftoneApp(
     settingsRepository: SettingsRepository,
     appRepository: AppRepository,
     rendererOverride: WallpaperRendererKind? = null,
-    settingsOverlayContent: @Composable (
-        store: HalftoneStore,
-        settings: ProfileSettings,
-        previewPart: DayPart?,
-        previewLate: Boolean,
-        onPreviewPartChange: (DayPart?) -> Unit,
-        onPreviewLateChange: (Boolean) -> Unit,
-        onFlash: () -> Unit,
-        onToast: (String) -> Unit,
-        onClose: () -> Unit,
-    ) -> Unit = { _, settings, _, _, _, _, _, _, onClose ->
-        PlaceholderSettingsOverlay(motionMode = MotionMode.byId(settings.motion), onClose = onClose)
-    },
 ) {
+    val context = LocalContext.current
     val store by settingsRepository.storeFlow.collectAsState(initial = HalftoneStore())
     val installedApps by appRepository.installedApps.collectAsState()
     val scope = rememberCoroutineScope()
@@ -113,6 +96,7 @@ fun HalftoneApp(
     var previewLate by remember { mutableStateOf(false) }
     var flashNonce by remember { mutableIntStateOf(0) }
     var homeFocusToken by remember { mutableIntStateOf(0) }
+    var aboutInfo by remember { mutableStateOf(DeviceInfoProvider.collect(context)) }
 
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     var sessionStartMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -128,6 +112,12 @@ fun HalftoneApp(
         toastJob = scope.launch {
             delay(durationMs)
             toastMessage = null
+        }
+    }
+
+    LaunchedEffect(activeLayer) {
+        if (activeLayer == ActiveLayer.SETTINGS) {
+            aboutInfo = DeviceInfoProvider.collect(context)
         }
     }
 
@@ -286,16 +276,40 @@ fun HalftoneApp(
         )
 
         if (activeLayer == ActiveLayer.SETTINGS) {
-            settingsOverlayContent(
-                store,
-                settings,
-                previewPart,
-                previewLate,
-                { previewPart = it },
-                { previewLate = it },
-                { flashNonce++ },
-                { msg -> showToast(msg) },
-                {
+            SettingsOverlay(
+                store = store,
+                profile = activeProfile,
+                settings = settings,
+                aboutInfo = aboutInfo,
+                previewPart = previewPart,
+                previewLate = previewLate,
+                onUpdateSettings = { transform ->
+                    scope.launch {
+                        settingsRepository.updateCurrentProfileSettings(
+                            initialApps.order,
+                            initialApps.added,
+                            transform,
+                        )
+                    }
+                },
+                onResetProfile = {
+                    scope.launch { settingsRepository.resetCurrentProfile() }
+                },
+                onPreviewPartChange = { previewPart = it },
+                onPreviewLateChange = { previewLate = it },
+                onOpenHomeSettings = {
+                    if (!DeviceInfoProvider.openHomeSettings(context)) {
+                        showToast("Couldn't open Home app settings")
+                    }
+                },
+                onOpenDeviceSettings = {
+                    if (!DeviceInfoProvider.openDeviceSettings(context)) {
+                        showToast("Couldn't open Android TV settings")
+                    }
+                },
+                onFlash = { flashNonce++ },
+                onToast = { msg -> showToast(msg) },
+                onClose = {
                     activeLayer = ActiveLayer.HOME
                     homeFocusToken++
                 },
@@ -328,56 +342,6 @@ fun HalftoneApp(
                     fontSize = 30.sp,
                     color = palette.ink,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaceholderSettingsOverlay(
-    motionMode: MotionMode,
-    onClose: () -> Unit,
-) {
-    val palette = LocalHalftonePalette.current
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.dim),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .clip(RoundedCornerShape(32.dp))
-                .background(palette.paper)
-                .border(2.dp, palette.rule, RoundedCornerShape(32.dp))
-                .padding(48.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            Text(
-                text = "Settings",
-                fontFamily = HalftoneTypography.Literata,
-                fontSize = 60.sp,
-                color = palette.ink,
-            )
-            Text(
-                text = "Full Settings & About Halftone panel arrives in Issue #4.",
-                fontSize = 26.sp,
-                color = palette.soft,
-            )
-            Row {
-                HalftoneFocusable(
-                    onClick = onClose,
-                    fillOverride = palette.ink,
-                    contentColorOverride = palette.paper,
-                    cornerRadius = 999.dp,
-                    motionMode = motionMode,
-                ) {
-                    Text(
-                        text = "Done",
-                        fontSize = 26.sp,
-                        modifier = Modifier.padding(horizontal = 36.dp, vertical = 16.dp),
-                    )
-                }
             }
         }
     }
