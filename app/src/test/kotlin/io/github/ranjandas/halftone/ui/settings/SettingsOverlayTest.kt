@@ -4,7 +4,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -420,5 +426,66 @@ class SettingsOverlayTest {
 
         composeRule.onNodeWithTag("backup_load_link").performScrollTo().performClick()
         assertEquals(1, loadLink)
+    }
+
+    @Test
+    fun `exposes accessibility headings, selected state, toggle stateDescription, and QR description`() {
+        var settingsState by mutableStateOf(ProfileSettings())
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                SettingsOverlay(
+                    store = HalftoneStore(),
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    settings = settingsState,
+                    aboutInfo = AppAboutInfo(
+                        versionName = "0.4.0",
+                        versionCode = 4,
+                        buildDate = "2026-12-08",
+                        buildTimestamp = "2026-12-08T09:00:00Z",
+                        gitSha = "abc1234",
+                        buildType = "Debug",
+                        isDefaultHomeLauncher = true,
+                        deviceModel = "Google TV Streamer",
+                        androidVersion = "14",
+                        apiLevel = 34,
+                        displayResolution = "1920×1080",
+                        refreshRateHz = 60,
+                        rendererKind = WallpaperRendererKind.AGSL_SHADER,
+                        repoUrl = "https://github.com/Ranjandas/halftone-androidtv",
+                        guideUrl = "https://ranjandas.github.io/halftone-androidtv/guide.html",
+                    ),
+                    previewPart = null,
+                    previewLate = false,
+                    onUpdateSettings = { transform -> settingsState = transform(settingsState) },
+                    onResetProfile = {},
+                    onPreviewPartChange = {},
+                    onPreviewLateChange = {},
+                    onOpenHomeSettings = {},
+                    onOpenDeviceSettings = {},
+                    onFlash = {},
+                    onToast = {},
+                    onClose = {},
+                )
+            }
+        }
+
+        val headingMatcher = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        composeRule.onNodeWithText("Theme").assert(headingMatcher)
+        composeRule.onNodeWithTag("theme_auto").assert(isSelected())
+
+        composeRule.onNodeWithText("Back up and restore").performScrollTo().assert(headingMatcher)
+        composeRule.onNodeWithText("About Halftone").performScrollTo().assert(headingMatcher)
+        composeRule.onNodeWithTag("about_qr_code")
+            .performScrollTo()
+            .assertContentDescriptionEquals("QR code for Halftone User Guide")
+
+        composeRule.onNodeWithTag("toggle_weather")
+            .performScrollTo()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On"))
+            .performClick()
+        composeRule.onNodeWithTag("toggle_weather")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Off"))
     }
 }

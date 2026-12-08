@@ -73,6 +73,9 @@ import io.github.ranjandas.halftone.ui.overlays.WhoOverlay
 import io.github.ranjandas.halftone.ui.settings.SettingsOverlay
 import io.github.ranjandas.halftone.ui.theme.TvStageLayout
 import io.github.ranjandas.halftone.ui.theme.rememberAnimatedHalftonePalette
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.ranjandas.halftone.ui.wallpaper.EInkFlashOverlay
 import io.github.ranjandas.halftone.ui.wallpaper.HalftoneWallpaper
 import io.github.ranjandas.halftone.ui.wallpaper.WallpaperRendererKind
@@ -343,6 +346,24 @@ fun HalftoneApp(
         if (activeLayer == ActiveLayer.SETTINGS) {
             aboutInfo = DeviceInfoProvider.collect(context)
         }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentPlace by rememberUpdatedState(activePlace)
+    val currentCalendarUrl by rememberUpdatedState(calendarUrl)
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                lastInteractionMs = System.currentTimeMillis()
+                aboutInfo = DeviceInfoProvider.collect(context)
+                scope.launch {
+                    resolvedWeatherRepo.refreshIfNeeded(currentPlace, force = false)
+                    resolvedCalendarRepo.refreshIfNeeded(currentCalendarUrl, force = false)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(settings.shift) {

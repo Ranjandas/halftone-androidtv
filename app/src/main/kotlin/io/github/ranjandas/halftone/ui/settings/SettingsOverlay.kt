@@ -44,6 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -213,7 +216,12 @@ fun SettingsOverlay(
 
             // 1. Theme (7 cards: Follows the day + 6 themes)
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Text("Theme", fontSize = 28.sp, color = palette.soft)
+                Text(
+                    "Theme",
+                    fontSize = 28.sp,
+                    color = palette.soft,
+                    modifier = Modifier.semantics { heading() },
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -288,7 +296,12 @@ fun SettingsOverlay(
             // 2. Follows the day
             Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Follows the day", fontSize = 28.sp, color = palette.soft)
+                    Text(
+                        "Follows the day",
+                        fontSize = 28.sp,
+                        color = palette.soft,
+                        modifier = Modifier.semantics { heading() },
+                    )
                     Text(
                         text = if (sunToday != null) {
                             "Times follow sunrise and sunset in $placeName"
@@ -362,7 +375,12 @@ fun SettingsOverlay(
 
             // 3. Wallpaper pattern (8 cards)
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Wallpaper pattern", fontSize = 28.sp, color = palette.soft)
+                Text(
+                    "Wallpaper pattern",
+                    fontSize = 28.sp,
+                    color = palette.soft,
+                    modifier = Modifier.semantics { heading() },
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -412,7 +430,12 @@ fun SettingsOverlay(
 
             // 4. Show on home screen (4-column grid of toggle switches)
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Text("Show on home screen", fontSize = 28.sp, color = palette.soft)
+                Text(
+                    "Show on home screen",
+                    fontSize = 28.sp,
+                    color = palette.soft,
+                    modifier = Modifier.semantics { heading() },
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     HomeSection.entries.chunked(4).forEachIndexed { rowIdx, rowItems ->
                         Row(
@@ -434,6 +457,7 @@ fun SettingsOverlay(
                                     motionMode = motionMode,
                                     modifier = Modifier
                                         .weight(1f)
+                                        .semantics { stateDescription = if (isOn) "On" else "Off" }
                                         .testTag("toggle_${sec.key}"),
                                 ) {
                                     Row(
@@ -466,7 +490,12 @@ fun SettingsOverlay(
 
             // 5. Preferences (2-column grid)
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Text("Preferences", fontSize = 28.sp, color = palette.soft)
+                Text(
+                    "Preferences",
+                    fontSize = 28.sp,
+                    color = palette.soft,
+                    modifier = Modifier.semantics { heading() },
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     PreferencePairRow(
                         left = {
@@ -836,7 +865,12 @@ fun SettingsOverlay(
 
             // 6. Profiles management
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Text("Profiles", fontSize = 28.sp, color = palette.soft)
+                Text(
+                    "Profiles",
+                    fontSize = 28.sp,
+                    color = palette.soft,
+                    modifier = Modifier.semantics { heading() },
+                )
 
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     store.profiles.forEach { p ->
@@ -987,7 +1021,12 @@ fun SettingsOverlay(
             }
             Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Back up and restore", fontSize = 28.sp, color = palette.soft)
+                    Text(
+                        "Back up and restore",
+                        fontSize = 28.sp,
+                        color = palette.soft,
+                        modifier = Modifier.semantics { heading() },
+                    )
                     Text(
                         text = "Every profile and setting in one file, to keep or to copy to another TV. Loading one replaces everything here.",
                         fontSize = 22.sp,
@@ -1080,7 +1119,12 @@ fun SettingsOverlay(
             // 8. Try it out (non-persisted previews)
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Try it out", fontSize = 28.sp, color = palette.soft)
+                    Text(
+                        "Try it out",
+                        fontSize = 28.sp,
+                        color = palette.soft,
+                        modifier = Modifier.semantics { heading() },
+                    )
                     Text("Preview controls. They are not saved.", fontSize = 22.sp, color = palette.soft)
                 }
                 PreferencePairRow(
@@ -1187,7 +1231,12 @@ private fun AboutHalftoneSection(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("About Halftone", fontSize = 28.sp, color = palette.soft)
+            Text(
+                "About Halftone",
+                fontSize = 28.sp,
+                color = palette.soft,
+                modifier = Modifier.semantics { heading() },
+            )
             Text(
                 text = "Version, build date, launcher status, hardware renderer, and privacy summary.",
                 fontSize = 22.sp,
@@ -1322,6 +1371,7 @@ private fun AboutHalftoneSection(
                 QrCodeView(
                     content = aboutInfo.guideUrl,
                     sizeDp = 160.dp,
+                    contentDescription = "QR code for Halftone User Guide",
                     modifier = Modifier.testTag("about_qr_code"),
                 )
                 Text(

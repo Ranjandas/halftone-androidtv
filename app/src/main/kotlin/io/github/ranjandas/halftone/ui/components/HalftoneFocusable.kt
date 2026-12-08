@@ -41,6 +41,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.selected as semanticsSelected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -275,6 +277,11 @@ fun HalftoneFocusable(
                         true
                     }
                     else -> false
+                }
+            }
+            .semantics {
+                if (selected) {
+                    semanticsSelected = true
                 }
             }
             .onFocusChanged { state ->
