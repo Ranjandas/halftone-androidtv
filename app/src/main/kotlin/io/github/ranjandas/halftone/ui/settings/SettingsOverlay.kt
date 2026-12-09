@@ -3,8 +3,11 @@ package io.github.ranjandas.halftone.ui.settings
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +39,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import android.graphics.Paint as AndroidPaint
@@ -89,7 +94,27 @@ import io.github.ranjandas.halftone.ui.theme.HalftoneTypography
 import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
 import kotlin.math.hypot
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class)
+internal object SettingsBringIntoViewSpec : BringIntoViewSpec {
+    override fun calculateScrollDistance(
+        offset: Float,
+        size: Float,
+        containerSize: Float,
+    ): Float {
+        if (containerSize <= 0f) return 0f
+        val leadingEdge = offset
+        val trailingEdge = offset + size
+        val minMargin = (containerSize * 0.12f).coerceAtMost(88f)
+        val targetLeading = containerSize * 0.28f
+        return when {
+            leadingEdge >= minMargin && trailingEdge <= containerSize - minMargin -> 0f
+            size >= containerSize - 2f * minMargin -> leadingEdge - minMargin
+            else -> leadingEdge - targetLeading
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun SettingsOverlay(
     store: HalftoneStore,
@@ -135,9 +160,11 @@ fun SettingsOverlay(
     val palette = LocalHalftonePalette.current
     val motionMode = MotionMode.byId(settings.motion)
     val initialFocusRequester = remember { FocusRequester() }
+    val scrollState = rememberScrollState()
     val placeName = store.place?.name ?: SettingsLogic.DEFAULT_PLACE.name
 
     LaunchedEffect(Unit) {
+        scrollState.scrollTo(0)
         runCatching { initialFocusRequester.requestFocus() }
     }
 
@@ -145,23 +172,24 @@ fun SettingsOverlay(
         modifier = modifier
             .fillMaxSize()
             .background(palette.dim)
-            .padding(vertical = 56.dp),
+            .padding(vertical = 48.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
             modifier = Modifier
                 .width(1560.dp)
+                .fillMaxHeight()
                 .clip(RoundedCornerShape(32.dp))
                 .background(palette.paper)
                 .border(2.dp, palette.rule, RoundedCornerShape(32.dp))
-                .verticalScroll(rememberScrollState())
-                .padding(48.dp)
                 .testTag("settings_panel"),
-            verticalArrangement = Arrangement.spacedBy(40.dp),
         ) {
-            // Header
+            // Pinned Header — always visible inside the panel, never scrolled off or clipped over masthead
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 48.dp, vertical = 28.dp)
+                    .testTag("settings_header"),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -172,7 +200,7 @@ fun SettingsOverlay(
                     Text(
                         text = "Settings",
                         fontFamily = HalftoneTypography.Literata,
-                        fontSize = 60.sp,
+                        fontSize = 56.sp,
                         color = palette.ink,
                     )
                     Text(
@@ -220,6 +248,25 @@ fun SettingsOverlay(
                     }
                 }
             }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.5.dp)
+                    .background(palette.rule),
+            )
+
+            CompositionLocalProvider(LocalBringIntoViewSpec provides SettingsBringIntoViewSpec) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .clipToBounds()
+                        .verticalScroll(scrollState)
+                        .padding(horizontal = 48.dp, vertical = 32.dp)
+                        .testTag("settings_scroll_body"),
+                    verticalArrangement = Arrangement.spacedBy(40.dp),
+                ) {
 
             // 1. Theme (9 cards: Follows the day + 8 themes in a balanced 2-row grid)
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -1191,13 +1238,15 @@ fun SettingsOverlay(
                 onOpenStockLauncher = onOpenStockLauncher,
             )
 
-            // 9. About Halftone
-            AboutHalftoneSection(
-                aboutInfo = aboutInfo,
-                homeOverrideEnabled = homeOverrideEnabled,
-                motionMode = motionMode,
-                onOpenHomeSettings = onOpenHomeSettings,
-            )
+                // 9. About Halftone
+                AboutHalftoneSection(
+                    aboutInfo = aboutInfo,
+                    homeOverrideEnabled = homeOverrideEnabled,
+                    motionMode = motionMode,
+                    onOpenHomeSettings = onOpenHomeSettings,
+                )
+            }
+            }
         }
     }
 }
