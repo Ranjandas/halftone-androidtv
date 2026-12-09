@@ -1,9 +1,11 @@
 package io.github.ranjandas.halftone.ui.overlays
 
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import io.github.ranjandas.halftone.core.HalftoneThemes
 import io.github.ranjandas.halftone.core.MotionMode
@@ -25,7 +27,7 @@ class PlacePickerOverlayTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `searches, detects via IP, and picks a location`() {
+    fun `searches, focuses first result after IME submit, detects via IP, and picks a location`() {
         var pickedPlace: PlaceResult? = null
         var closed = 0
         val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
@@ -51,14 +53,14 @@ class PlacePickerOverlayTest {
         composeRule.onNodeWithText("Now: Melbourne").assertExists()
 
         composeRule.onNodeWithTag("place_query_input").performTextInput("Geelong")
-        composeRule.onNodeWithTag("place_search_btn").performClick()
+        composeRule.onNodeWithTag("place_query_input").performImeAction()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("place_result_0").assertExists()
+        composeRule.onNodeWithTag("place_result_0").assertExists().assertIsFocused()
         composeRule.onNodeWithText("Victoria, Australia").assertExists()
 
         composeRule.onNodeWithTag("place_detect_btn").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("place_result_0").performClick()
+        composeRule.onNodeWithTag("place_result_0").assertIsFocused().performClick()
         assertEquals("Hobart", pickedPlace?.name)
 
         composeRule.onNodeWithTag("place_done_btn").performClick()

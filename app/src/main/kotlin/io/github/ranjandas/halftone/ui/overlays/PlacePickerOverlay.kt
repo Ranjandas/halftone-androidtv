@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,8 +31,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -59,16 +68,29 @@ fun PlacePickerOverlay(
 ) {
     val palette = LocalHalftonePalette.current
     val scope = rememberCoroutineScope()
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<PlaceResult>>(emptyList()) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
+    var focusResultSeq by remember { mutableIntStateOf(0) }
+    var modalHasFocus by remember { mutableStateOf(false) }
 
     val inputFocusRequester = remember { FocusRequester() }
+    val searchBtnFocusRequester = remember { FocusRequester() }
     val firstResultFocusRequester = remember { FocusRequester() }
+    val detectFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
         runCatching { inputFocusRequester.requestFocus() }
+    }
+
+    // Request focus on the first result AFTER Compose has recomposed the result rows.
+    LaunchedEffect(focusResultSeq, results) {
+        if (focusResultSeq > 0 && results.isNotEmpty()) {
+            keyboardController?.hide()
+            runCatching { firstResultFocusRequester.requestFocus() }
+        }
     }
 
     fun triggerSearch() {
@@ -78,6 +100,7 @@ fun PlacePickerOverlay(
             statusMsg = "Type a town or city first."
             return
         }
+        keyboardController?.hide()
         statusMsg = "Searching…"
         results = emptyList()
         scope.launch {
@@ -86,17 +109,21 @@ fun PlacePickerOverlay(
                     results = list
                     statusMsg = if (list.isEmpty()) "Nothing found for “$trimmed”." else null
                     if (list.isNotEmpty()) {
-                        runCatching { firstResultFocusRequester.requestFocus() }
+                        focusResultSeq++
+                    } else {
+                        runCatching { searchBtnFocusRequester.requestFocus() }
                     }
                 }
                 .onFailure {
                     results = emptyList()
                     statusMsg = "Couldn't search. Check the TV's internet connection."
+                    runCatching { searchBtnFocusRequester.requestFocus() }
                 }
         }
     }
 
     fun triggerDetect() {
+        keyboardController?.hide()
         statusMsg = "Looking up your internet address…"
         results = emptyList()
         scope.launch {
@@ -104,11 +131,12 @@ fun PlacePickerOverlay(
                 .onSuccess { found ->
                     results = listOf(found)
                     statusMsg = null
-                    runCatching { firstResultFocusRequester.requestFocus() }
+                    focusResultSeq++
                 }
                 .onFailure {
                     results = emptyList()
                     statusMsg = "Couldn't detect a location. Search for your town instead."
+                    runCatching { detectFocusRequester.requestFocus() }
                 }
         }
     }
@@ -116,7 +144,22 @@ fun PlacePickerOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(palette.dim),
+            .background(palette.dim)
+            .onFocusChanged { modalHasFocus = it.hasFocus }
+            .onPreviewKeyEvent { keyEvent ->
+                // Safety net: if the soft keyboard closed with Back and left no control focused,
+                // any D-pad arrow key immediately restores focus to the first result or Search.
+                val isDpad = keyEvent.key == Key.DirectionDown ||
+                    keyEvent.key == Key.DirectionUp ||
+                    keyEvent.key == Key.DirectionLeft ||
+                    keyEvent.key == Key.DirectionRight
+                if (keyEvent.type == KeyEventType.KeyDown && isDpad && !modalHasFocus) {
+                    val target = if (results.isNotEmpty()) firstResultFocusRequester else searchBtnFocusRequester
+                    runCatching { target.requestFocus() }.isSuccess
+                } else {
+                    false
+                }
+            },
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -184,6 +227,19 @@ fun PlacePickerOverlay(
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(inputFocusRequester)
+                            .focusProperties {
+                                right = searchBtnFocusRequester
+                                down = if (results.isNotEmpty()) firstResultFocusRequester else detectFocusRequester
+                            }
+                            .onPreviewKeyEvent { keyEvent ->
+                                if (keyEvent.type == KeyEventType.KeyDown && keyEvent.key == Key.DirectionDown) {
+                                    keyboardController?.hide()
+                                    val target = if (results.isNotEmpty()) firstResultFocusRequester else detectFocusRequester
+                                    runCatching { target.requestFocus() }.isSuccess
+                                } else {
+                                    false
+                                }
+                            }
                             .testTag("place_query_input"),
                     )
                 }
@@ -193,7 +249,13 @@ fun PlacePickerOverlay(
                     cornerRadius = 999.dp,
                     tinted = false,
                     motionMode = motionMode,
-                    modifier = Modifier.testTag("place_search_btn"),
+                    modifier = Modifier
+                        .focusRequester(searchBtnFocusRequester)
+                        .focusProperties {
+                            left = inputFocusRequester
+                            down = if (results.isNotEmpty()) firstResultFocusRequester else detectFocusRequester
+                        }
+                        .testTag("place_search_btn"),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 32.dp, vertical = 18.dp),
@@ -274,7 +336,9 @@ fun PlacePickerOverlay(
                     cornerRadius = 999.dp,
                     tinted = false,
                     motionMode = motionMode,
-                    modifier = Modifier.testTag("place_detect_btn"),
+                    modifier = Modifier
+                        .focusRequester(detectFocusRequester)
+                        .testTag("place_detect_btn"),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
