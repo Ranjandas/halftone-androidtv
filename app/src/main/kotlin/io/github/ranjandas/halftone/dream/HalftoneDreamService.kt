@@ -184,6 +184,12 @@ class HalftoneDreamService : DreamService() {
                 forecast = wx,
                 showWeather = settings.show[HomeSection.WEATHER.key] != false,
                 nudgeDp = nudgeDp,
+                isQuietHours = SettingsLogic.isQuietHour(
+                    hour = now.hour,
+                    enabled = settings.wind,
+                    fromHour = settings.quietFrom.toIntOrNull() ?: 22,
+                    toHour = settings.quietTo.toIntOrNull() ?: 5,
+                ),
                 showHint = false,
             )
             EInkFlashOverlay(
