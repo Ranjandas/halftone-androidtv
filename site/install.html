@@ -112,11 +112,11 @@ adb shell am start -n io.github.ranjandas.halftone/.MainActivity</code></pre>
           </section>
 
           <section id="default-home" class="card guide-section">
-            <h2>4. Set as Default Home &amp; Screensaver</h2>
-            <p>Halftone registers as a standard Android TV Home launcher (<code>CATEGORY_HOME</code> &amp; <code>CATEGORY_LEANBACK_HOME</code>) and system Screensaver (<code>DreamService</code>):</p>
+            <h2>4. Set as Default Home &amp; Screensaver (No ADB needed)</h2>
+            <p>Halftone works as your default Home launcher on both Google TV and classic Android TV using only your remote:</p>
             <ul>
-              <li><strong>Default Home launcher:</strong> Press the <kbd>Home</kbd> button on your remote and choose <strong>Halftone › Always</strong>, or open <strong>Settings › Apps › Default apps › Home app</strong> on your TV.</li>
-              <li><strong>Google TV note:</strong> If Google TV hides the Default Home chooser, you can optionally use a button remapper (such as <em>tvQuickActions</em>) or disable the stock launcher via ADB (you can always re-enable it anytime).</li>
+              <li><strong>Google TV (no ADB — recommended):</strong> Open Halftone, go to <strong>Settings › Default launcher (no ADB)</strong>, and click <strong>Open Accessibility Settings</strong>. Select <strong>Halftone Home Button</strong> and turn it on. Pressing <kbd>Home</kbd> now opens Halftone immediately — and you can pause or jump to the stock launcher anytime right from Settings. <em>Halftone never reads screen text, passwords, or app contents.</em></li>
+              <li><strong>Classic Android TV:</strong> Press <kbd>Home</kbd> on your remote and choose <strong>Halftone › Always</strong>, or click <strong>Home app settings</strong> inside Halftone Settings.</li>
               <li><strong>Screensaver:</strong> Open Android TV's <strong>Settings › System › Ambient mode / Screen saver</strong> and select <strong>Halftone</strong>.</li>
             </ul>
           </section>

@@ -59,6 +59,7 @@ import io.github.ranjandas.halftone.data.LanBackupServer
 import io.github.ranjandas.halftone.data.SettingsRepository
 import io.github.ranjandas.halftone.data.TvInputRepository
 import io.github.ranjandas.halftone.data.WeatherRepository
+import io.github.ranjandas.halftone.home.HomeTakeoverPreferences
 import io.github.ranjandas.halftone.ui.home.HomeScreen
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
 import io.github.ranjandas.halftone.ui.overlays.AddAppsOverlay
@@ -228,6 +229,7 @@ fun HalftoneApp(
     var flashNonce by remember { mutableIntStateOf(0) }
     var homeFocusToken by remember { mutableIntStateOf(0) }
     var aboutInfo by remember { mutableStateOf(DeviceInfoProvider.collect(context)) }
+    var homeOverrideEnabled by remember { mutableStateOf(HomeTakeoverPreferences.isOverrideEnabled(context)) }
 
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     var sessionStartMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -356,6 +358,7 @@ fun HalftoneApp(
             if (event == Lifecycle.Event.ON_RESUME) {
                 lastInteractionMs = System.currentTimeMillis()
                 aboutInfo = DeviceInfoProvider.collect(context)
+                homeOverrideEnabled = HomeTakeoverPreferences.isOverrideEnabled(context)
                 scope.launch {
                     resolvedWeatherRepo.refreshIfNeeded(currentPlace, force = false)
                     resolvedCalendarRepo.refreshIfNeeded(currentCalendarUrl, force = false)
@@ -907,6 +910,24 @@ fun HalftoneApp(
                         }
                     }
                     activeLayer = ActiveLayer.TEXT_PROMPT
+                },
+                homeOverrideEnabled = homeOverrideEnabled,
+                onToggleHomeOverride = { enabled ->
+                    HomeTakeoverPreferences.setOverrideEnabled(context, enabled)
+                    homeOverrideEnabled = enabled
+                    showToast(
+                        if (enabled) "Home button override enabled" else "Home button override paused",
+                    )
+                },
+                onOpenAccessibilitySettings = {
+                    if (!DeviceInfoProvider.openAccessibilitySettings(context)) {
+                        showToast("Couldn't open Accessibility settings")
+                    }
+                },
+                onOpenStockLauncher = {
+                    if (!DeviceInfoProvider.openStockLauncher(context)) {
+                        showToast("No other TV launcher found")
+                    }
                 },
                 onOpenHomeSettings = {
                     if (!DeviceInfoProvider.openHomeSettings(context)) {

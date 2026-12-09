@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.Settings
 import android.view.Display
 import io.github.ranjandas.halftone.BuildConfig
+import io.github.ranjandas.halftone.home.HomeTakeoverPreferences
 import io.github.ranjandas.halftone.ui.wallpaper.WallpaperRendererKind
 import kotlin.math.roundToInt
 
@@ -27,6 +28,7 @@ data class AppAboutInfo(
     val rendererKind: WallpaperRendererKind,
     val repoUrl: String,
     val guideUrl: String,
+    val isAccessibilityHomeEnabled: Boolean = false,
 )
 
 object DeviceInfoProvider {
@@ -65,6 +67,7 @@ object DeviceInfoProvider {
             rendererKind = WallpaperRendererKind.forSdk(),
             repoUrl = BuildConfig.REPO_URL,
             guideUrl = BuildConfig.GUIDE_URL,
+            isAccessibilityHomeEnabled = HomeTakeoverPreferences.isAccessibilityServiceEnabled(context),
         )
     }
 
@@ -81,6 +84,22 @@ object DeviceInfoProvider {
         val homeIntent = Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (runCatching { context.startActivity(homeIntent) }.isSuccess) return true
         return openDeviceSettings(context)
+    }
+
+    fun openAccessibilitySettings(context: Context): Boolean {
+        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(intent) }.isSuccess) return true
+        return openDeviceSettings(context)
+    }
+
+    fun openStockLauncher(context: Context): Boolean {
+        val stockIntent = HomeTakeoverPreferences.findStockLauncherIntent(context) ?: return false
+        HomeTakeoverPreferences.pauseForStockLauncher(context)
+        return runCatching {
+            context.startActivity(stockIntent)
+            true
+        }.getOrDefault(false)
     }
 
     fun openDeviceSettings(context: Context): Boolean {
