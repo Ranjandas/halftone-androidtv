@@ -137,6 +137,18 @@ object HalftoneThemes {
         isSeasonal = true,
     )
 
+    /** Deep midnight-navy night variant of the seasonal Christmas theme. */
+    val CHRISTMAS_NIGHT = HalftoneTheme(
+        id = "christmas",
+        name = "Christmas",
+        paperHex = "#141c2c",
+        inkHex = "#f0ebe0",
+        processHexes = listOf("#d95b52", "#4e946e", "#e6b856", "#7aa0bd", "#b37464"),
+        accentHex = "#e6b856",
+        isDark = true,
+        isSeasonal = true,
+    )
+
     val ALL: List<HalftoneTheme> = listOf(
         NEWSPRINT,
         SEAGLASS,

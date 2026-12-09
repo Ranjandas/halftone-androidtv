@@ -114,19 +114,44 @@ fun ChristmasWallpaperLayer(
             val winterSlate = palette.c4
             val cinnamon = palette.c5
 
-            // 1. Soft warm winter candlelight sky glow
-            drawRect(
-                brush = Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to warmGold.copy(alpha = 0.12f * inkAlpha),
-                        0.55f to winterSlate.copy(alpha = 0.07f * inkAlpha),
-                        1.0f to Color.Transparent,
+            // 1. Soft winter sky glow (warm candlelight by day, starry midnight navy at night)
+            if (palette.isDark) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color(0xFF0E1524).copy(alpha = 0.85f * inkAlpha),
+                            0.65f to Color(0xFF1A2740).copy(alpha = 0.65f * inkAlpha),
+                            1.0f to Color(0xFF23324D).copy(alpha = 0.45f * inkAlpha),
+                        ),
+                        startY = 0f,
+                        endY = 1080f,
                     ),
-                    center = Offset(1320f, 240f),
-                    radius = 860f,
-                ),
-                size = Size(1920f, 1080f),
-            )
+                    size = Size(1920f, 1080f),
+                )
+                for (i in 0 until 24) {
+                    val sxPos = ((i * 239 + 83) % 1840) + 40f
+                    val syPos = ((i * 131 + 47) % 520) + 30f
+                    val tw = 0.35f + 0.55f * (0.5f + 0.5f * sin(sec * 1.8f + i * 1.3f))
+                    drawCircle(
+                        color = warmGold.copy(alpha = tw * 0.55f * inkAlpha),
+                        radius = if (i % 3 == 0) 2.6f else 1.7f,
+                        center = Offset(sxPos, syPos),
+                    )
+                }
+            } else {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.0f to warmGold.copy(alpha = 0.12f * inkAlpha),
+                            0.55f to winterSlate.copy(alpha = 0.07f * inkAlpha),
+                            1.0f to Color.Transparent,
+                        ),
+                        center = Offset(1320f, 240f),
+                        radius = 860f,
+                    ),
+                    size = Size(1920f, 1080f),
+                )
+            }
 
             // 2. Twinkling warm fairy lights along upper bezel
             drawFairyLights(sec = sec, isStill = isStill, palette = palette, inkAlpha = inkAlpha)

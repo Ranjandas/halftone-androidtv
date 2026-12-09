@@ -348,8 +348,13 @@ fun HomeScreen(
                             )
                         }
                         if (sunsetText.isNotEmpty()) {
+                            val sunLabel = if (sunsetText.startsWith("Sunrise ") || sunsetText.startsWith("Sunset ")) {
+                                sunsetText
+                            } else {
+                                "Sunset $sunsetText"
+                            }
                             Text(
-                                text = "Sunset $sunsetText",
+                                text = sunLabel,
                                 fontSize = 22.sp,
                                 color = palette.soft,
                                 maxLines = 1,
