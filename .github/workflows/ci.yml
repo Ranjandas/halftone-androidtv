@@ -39,8 +39,8 @@ jobs:
               "install.html",
               "guide.html",
               "site.css",
+              "site.js",
               "icon.png",
-              "preview/index.html",
           ]
           missing = [r for r in required if not (site / r).is_file()]
           if missing:
