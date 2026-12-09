@@ -7,7 +7,7 @@ Drop real 16:9 captures (recommended `1920×1080`) into this directory and the w
 | `hero-demo.mp4` | Hero TV Bezel (looping demo video) | H.264 MP4, 1080p, 10–20s clip works best |
 | `hero-poster.png` | Hero TV Bezel poster / fallback image | Shown before video loads or if no MP4 is present |
 | `christmas-home.png` | Showcase 01 — Seasonal Christmas | Home screen with Christmas theme & elves |
-| `morning-home.png` | Showcase 02 — Morning Paper | Home screen with Morning Paper theme |
+| `newsprint-home.png` | Showcase 02 — Newsprint | Home screen with Newsprint theme |
 | `eink-theme.png` | Showcase 03 — Pure E-Ink | Home screen with E-Ink grayscale theme |
 | `ambient-screensaver.png` | Showcase 04 — Ambient & Screensaver | Ambient clock or Android TV Screensaver |
 | `settings-themes.png` | Showcase 05 — Settings & Themes | Settings drawer showing the 9-card theme grid |

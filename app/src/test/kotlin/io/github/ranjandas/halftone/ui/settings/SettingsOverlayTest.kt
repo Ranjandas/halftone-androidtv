@@ -104,10 +104,10 @@ class SettingsOverlayTest {
         assertEquals("moss", settingsState.theme)
         assertTrue(flashCount >= 1)
 
-        // Day-part theme switches theme back to auto
-        composeRule.onNodeWithTag("daypart_dawn_kraft").performScrollTo().performClick()
+        // Follows the day card switches theme back to auto without showing the 28-dot matrix
+        composeRule.onNodeWithTag("theme_auto").performScrollTo().performClick()
         assertEquals("auto", settingsState.theme)
-        assertEquals("kraft", settingsState.dayThemes["dawn"])
+        composeRule.onNodeWithTag("daypart_dawn_kraft").assertDoesNotExist()
 
         // Pattern selection
         composeRule.onNodeWithTag("pattern_hatch").performScrollTo().performClick()
@@ -154,9 +154,6 @@ class SettingsOverlayTest {
 
         composeRule.onNodeWithTag("open_home_settings").performScrollTo().performClick()
         assertEquals(1, homeSettingsOpened)
-
-        composeRule.onNodeWithTag("daypart_note").performScrollTo().assertExists()
-        composeRule.onNodeWithText("Fixed times until the weather loads").assertExists()
 
         composeRule.onNodeWithTag("settings_done").performScrollTo().performClick()
         assertEquals(1, closedCount)
@@ -218,12 +215,7 @@ class SettingsOverlayTest {
             }
         }
 
-        composeRule.onNodeWithTag("daypart_note").performScrollTo().assertExists()
-        composeRule.onNodeWithText("Times follow sunrise and sunset in Melbourne").assertExists()
-        composeRule.onNodeWithText("Dawn · from 5:15 am").assertExists()
-        composeRule.onNodeWithText("Day · from 8:00 am").assertExists()
-        composeRule.onNodeWithText("Golden hour · from 6:30 pm").assertExists()
-        composeRule.onNodeWithText("Night · from 8:30 pm").assertExists()
+        composeRule.onNodeWithTag("daypart_note").assertDoesNotExist()
         composeRule.onNodeWithTag("open_calendar_link").performScrollTo()
         composeRule.onNodeWithText("Linked · Change").assertExists()
     }
