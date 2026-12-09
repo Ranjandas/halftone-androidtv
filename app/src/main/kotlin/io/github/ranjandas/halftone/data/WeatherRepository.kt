@@ -117,6 +117,18 @@ class WeatherRepository(
     @Volatile
     private var lastTriedMs: Long = 0L
 
+    @Volatile
+    private var consecutiveFailures: Int = 0
+
+    @Volatile
+    private var pendingForceRefresh: Boolean = false
+
+    fun nextRetryDelayMs(): Long = if (_state.value.failed) {
+        retryBackoffMs(consecutiveFailures)
+    } else {
+        NORMAL_POLL_MS
+    }
+
     suspend fun loadCached(place: Place) {
         activePlaceKey = WeatherModel.placeKey(place)
         val raw = runCatching { dataStore.data.first()[CACHE_KEY] }.getOrNull()
@@ -131,10 +143,14 @@ class WeatherRepository(
         val validCache = cur.cache?.takeIf { it.key == targetKey }
         val nowMs = nowMsProvider()
 
-        if (cur.busy) return
+        if (cur.busy) {
+            if (force) pendingForceRefresh = true
+            return
+        }
         if (!force && !WeatherModel.needsRefresh(validCache, place, nowMs)) return
-        if (!force && cur.failed && nowMs - lastTriedMs < WX_RETRY_MS) return
+        if (!force && cur.failed && nowMs - lastTriedMs < retryBackoffMs(consecutiveFailures)) return
 
+        pendingForceRefresh = false
         _state.value = cur.copy(cache = validCache, busy = true)
         lastTriedMs = nowMs
 
@@ -145,6 +161,8 @@ class WeatherRepository(
 
             if (activePlaceKey != targetKey) return
 
+            consecutiveFailures = 0
+            pendingForceRefresh = false
             val newCache = WeatherCache(key = targetKey, atMs = nowMsProvider(), data = data)
             _state.value = WeatherUiState(cache = newCache, failed = false, busy = false)
             runCatching {
@@ -154,13 +172,21 @@ class WeatherRepository(
             }
         } catch (_: Throwable) {
             if (activePlaceKey != targetKey) return
+            consecutiveFailures++
+            val retryNow = pendingForceRefresh
+            pendingForceRefresh = false
             _state.value = WeatherUiState(cache = validCache, failed = true, busy = false)
+            if (retryNow) {
+                refreshIfNeeded(place, force = true)
+            }
         }
     }
 
     suspend fun clearForPlaceChange(newPlace: Place) {
         activePlaceKey = WeatherModel.placeKey(newPlace)
         lastTriedMs = 0L
+        consecutiveFailures = 0
+        pendingForceRefresh = false
         _state.value = WeatherUiState(cache = null, failed = false, busy = false)
         runCatching {
             dataStore.edit { it.remove(CACHE_KEY) }
@@ -200,7 +226,14 @@ class WeatherRepository(
     }
 
     companion object {
-        const val WX_RETRY_MS: Long = 5L * 60 * 1000
+        const val WX_RETRY_MS: Long = 5_000L
+        private const val NORMAL_POLL_MS: Long = 60_000L
         private val CACHE_KEY = stringPreferencesKey("halftone_weather_cache_json")
+
+        internal fun retryBackoffMs(failures: Int): Long = when {
+            failures <= 1 -> 5_000L
+            failures == 2 -> 15_000L
+            else -> 60_000L
+        }
     }
 }
