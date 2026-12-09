@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -155,17 +156,31 @@ fun SettingsOverlay(
     onFlash: () -> Unit,
     onToast: (String) -> Unit,
     onClose: () -> Unit,
+    scrollState: ScrollState = rememberScrollState(),
+    restoreFocusTag: String? = null,
+    onFocusRestored: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalHalftonePalette.current
     val motionMode = MotionMode.byId(settings.motion)
     val initialFocusRequester = remember { FocusRequester() }
-    val scrollState = rememberScrollState()
+    val openerRequesters = remember { mutableMapOf<String, FocusRequester>() }
+    fun openerRequester(tag: String): FocusRequester =
+        openerRequesters.getOrPut(tag) { FocusRequester() }
     val placeName = store.place?.name ?: SettingsLogic.DEFAULT_PLACE.name
 
-    LaunchedEffect(Unit) {
-        scrollState.scrollTo(0)
-        runCatching { initialFocusRequester.requestFocus() }
+    LaunchedEffect(restoreFocusTag) {
+        val targetTag = restoreFocusTag
+        if (targetTag != null) {
+            val req = openerRequesters[targetTag]
+            if (req == null || runCatching { req.requestFocus() }.isFailure) {
+                runCatching { initialFocusRequester.requestFocus() }
+            }
+            onFocusRestored()
+        } else {
+            scrollState.scrollTo(0)
+            runCatching { initialFocusRequester.requestFocus() }
+        }
     }
 
     Box(
@@ -634,7 +649,9 @@ fun SettingsOverlay(
                                     cornerRadius = 999.dp,
                                     tinted = false,
                                     motionMode = motionMode,
-                                    modifier = Modifier.testTag("open_place_picker"),
+                                    modifier = Modifier
+                                        .focusRequester(openerRequester("open_place_picker"))
+                                        .testTag("open_place_picker"),
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
@@ -667,7 +684,9 @@ fun SettingsOverlay(
                                     cornerRadius = 999.dp,
                                     tinted = false,
                                     motionMode = motionMode,
-                                    modifier = Modifier.testTag("open_calendar_link"),
+                                    modifier = Modifier
+                                        .focusRequester(openerRequester("open_calendar_link"))
+                                        .testTag("open_calendar_link"),
                                 ) {
                                     Text(
                                         text = if (!store.calendar.isNullOrBlank()) {
@@ -735,7 +754,9 @@ fun SettingsOverlay(
                                         cornerRadius = 999.dp,
                                         tinted = false,
                                         motionMode = motionMode,
-                                        modifier = Modifier.testTag("open_add_apps"),
+                                        modifier = Modifier
+                                            .focusRequester(openerRequester("open_add_apps"))
+                                            .testTag("open_add_apps"),
                                     ) {
                                         Text(
                                             text = "Add an app",
@@ -769,7 +790,9 @@ fun SettingsOverlay(
                                         cornerRadius = 999.dp,
                                         tinted = false,
                                         motionMode = motionMode,
-                                        modifier = Modifier.testTag("open_pinned_apps"),
+                                        modifier = Modifier
+                                            .focusRequester(openerRequester("open_pinned_apps"))
+                                            .testTag("open_pinned_apps"),
                                     ) {
                                         Text(
                                             text = if (settings.pinned.isNotEmpty()) {
@@ -1190,7 +1213,9 @@ fun SettingsOverlay(
                                 cornerRadius = 999.dp,
                                 tinted = false,
                                 motionMode = motionMode,
-                                modifier = Modifier.testTag("open_who_from_settings"),
+                                modifier = Modifier
+                                    .focusRequester(openerRequester("open_who_from_settings"))
+                                    .testTag("open_who_from_settings"),
                             ) {
                                 Text(
                                     text = "Switch profile",

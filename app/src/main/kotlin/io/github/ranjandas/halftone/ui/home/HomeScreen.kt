@@ -105,6 +105,13 @@ import kotlinx.coroutines.launch
 
 private val DATE_FORMATTER = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault())
 
+enum class HomeFocusTarget {
+    DEFAULT,
+    SETTINGS,
+    PROFILES,
+    WEATHER,
+}
+
 @Composable
 fun HomeScreen(
     settings: ProfileSettings,
@@ -124,6 +131,7 @@ fun HomeScreen(
     now: ZonedDateTime,
     sessionSeconds: Long,
     initialFocusToken: Int,
+    focusTarget: HomeFocusTarget = HomeFocusTarget.DEFAULT,
     onOpenApp: (String) -> Unit,
     onOpenInput: (TvInputItem) -> Unit = {},
     onStartMove: (String) -> Unit,
@@ -164,6 +172,8 @@ fun HomeScreen(
     }
 
     val firstFocusRequester = remember { FocusRequester() }
+    val settingsFocusRequester = remember { FocusRequester() }
+    val profilesFocusRequester = remember { FocusRequester() }
     val scrollState = rememberScrollState()
     val scrollScope = rememberCoroutineScope()
     val rootCoordsRef = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -212,10 +222,17 @@ fun HomeScreen(
     }
 
     LaunchedEffect(initialFocusToken) {
-        if (scrollState.value > 0) {
+        val target = when (focusTarget) {
+            HomeFocusTarget.SETTINGS -> settingsFocusRequester
+            HomeFocusTarget.PROFILES -> profilesFocusRequester
+            HomeFocusTarget.WEATHER, HomeFocusTarget.DEFAULT -> firstFocusRequester
+        }
+        if (focusTarget != HomeFocusTarget.SETTINGS && scrollState.value > 0) {
             scrollState.scrollTo(0)
         }
-        runCatching { firstFocusRequester.requestFocus() }
+        if (runCatching { target.requestFocus() }.isFailure) {
+            runCatching { firstFocusRequester.requestFocus() }
+        }
     }
 
     Box(
@@ -448,7 +465,9 @@ fun HomeScreen(
                         tinted = true,
                         motionMode = motionMode,
                         onFocusChanged = { if (it) scrollToTopIfNeeded() },
-                        modifier = Modifier.testTag("profile_chip"),
+                        modifier = Modifier
+                            .focusRequester(profilesFocusRequester)
+                            .testTag("profile_chip"),
                     ) {
                         Row(
                             modifier = Modifier.padding(start = 10.dp, end = 24.dp, top = 6.dp, bottom = 6.dp),
@@ -653,6 +672,7 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .size(width = 148.dp, height = 114.dp)
                                     .onGloballyPositioned { recordCardLedge("settings_tile", it) }
+                                    .focusRequester(settingsFocusRequester)
                                     .then(
                                         if (!firstRowHasFocusTarget && visibleApps.isEmpty()) {
                                             Modifier.focusRequester(firstFocusRequester)

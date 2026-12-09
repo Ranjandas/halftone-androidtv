@@ -59,7 +59,9 @@ import io.github.ranjandas.halftone.data.LanBackupServer
 import io.github.ranjandas.halftone.data.SettingsRepository
 import io.github.ranjandas.halftone.data.TvInputRepository
 import io.github.ranjandas.halftone.data.WeatherRepository
+import androidx.compose.foundation.rememberScrollState
 import io.github.ranjandas.halftone.home.HomeTakeoverPreferences
+import io.github.ranjandas.halftone.ui.home.HomeFocusTarget
 import io.github.ranjandas.halftone.ui.home.HomeScreen
 import io.github.ranjandas.halftone.ui.icons.HalftoneIconPrinter
 import io.github.ranjandas.halftone.ui.overlays.AddAppsOverlay
@@ -236,8 +238,19 @@ fun HalftoneApp(
     var previewLate by remember { mutableStateOf(false) }
     var flashNonce by remember { mutableIntStateOf(0) }
     var homeFocusToken by remember { mutableIntStateOf(0) }
+    var homeFocusTarget by remember { mutableStateOf(HomeFocusTarget.DEFAULT) }
+    var settingsReturnTag by remember { mutableStateOf<String?>(null) }
+    val settingsScrollState = rememberScrollState()
     var aboutInfo by remember { mutableStateOf(DeviceInfoProvider.collect(context)) }
     var homeOverrideEnabled by remember { mutableStateOf(HomeTakeoverPreferences.isOverrideEnabled(context)) }
+
+    // #56: "Try it out" previews only apply while Settings is open and never carry over to Home or other profiles.
+    LaunchedEffect(activeLayer, store.cur) {
+        if (activeLayer != ActiveLayer.SETTINGS) {
+            previewPart = null
+            previewLate = false
+        }
+    }
 
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     var sessionStartMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -669,6 +682,7 @@ fun HalftoneApp(
             now = now,
             sessionSeconds = sessionSeconds,
             initialFocusToken = homeFocusToken,
+            focusTarget = homeFocusTarget,
             onOpenApp = { name ->
                 val target = appRepository.resolveAppEntry(name, settings.added, installedApps)
                 if (target == null) {
@@ -715,9 +729,14 @@ fun HalftoneApp(
                     showToast("$name hidden. Bring it back in Settings")
                 }
             },
-            onOpenSettings = { requestOpenSettings() },
+            onOpenSettings = {
+                homeFocusTarget = HomeFocusTarget.SETTINGS
+                settingsReturnTag = null
+                requestOpenSettings()
+            },
             onOpenProfiles = {
                 movingTile = null
+                homeFocusTarget = HomeFocusTarget.PROFILES
                 activeLayer = ActiveLayer.WHO
             },
         )
@@ -751,11 +770,26 @@ fun HalftoneApp(
                 },
                 onPreviewPartChange = { previewPart = it },
                 onPreviewLateChange = { previewLate = it },
-                onOpenPlacePicker = { activeLayer = ActiveLayer.PLACE },
-                onOpenCalendarLink = { activeLayer = ActiveLayer.CALENDAR },
-                onOpenWho = { activeLayer = ActiveLayer.WHO },
-                onOpenPinnedApps = { activeLayer = ActiveLayer.PINNED_APPS },
-                onOpenAddApps = { activeLayer = ActiveLayer.ADD_APP },
+                onOpenPlacePicker = {
+                    settingsReturnTag = "open_place_picker"
+                    activeLayer = ActiveLayer.PLACE
+                },
+                onOpenCalendarLink = {
+                    settingsReturnTag = "open_calendar_link"
+                    activeLayer = ActiveLayer.CALENDAR
+                },
+                onOpenWho = {
+                    settingsReturnTag = "open_who_from_settings"
+                    activeLayer = ActiveLayer.WHO
+                },
+                onOpenPinnedApps = {
+                    settingsReturnTag = "open_pinned_apps"
+                    activeLayer = ActiveLayer.PINNED_APPS
+                },
+                onOpenAddApps = {
+                    settingsReturnTag = "open_add_apps"
+                    activeLayer = ActiveLayer.ADD_APP
+                },
                 onOpenDreamSettings = {
                     if (!DeviceInfoProvider.openDreamSettings(context)) {
                         showToast("Couldn't open screensaver settings")
@@ -951,9 +985,13 @@ fun HalftoneApp(
                 onFlash = { flashNonce++ },
                 onToast = { msg -> showToast(msg) },
                 onClose = {
+                    settingsReturnTag = null
                     activeLayer = ActiveLayer.HOME
                     homeFocusToken++
                 },
+                scrollState = settingsScrollState,
+                restoreFocusTag = settingsReturnTag,
+                onFocusRestored = { settingsReturnTag = null },
             )
         }
 
