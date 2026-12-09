@@ -133,6 +133,7 @@ fun HomeScreen(
     sessionSeconds: Long,
     initialFocusToken: Int,
     focusTarget: HomeFocusTarget = HomeFocusTarget.DEFAULT,
+    showFooterHint: Boolean = true,
     onOpenApp: (String) -> Unit,
     onOpenInput: (TvInputItem) -> Unit = {},
     onStartMove: (String) -> Unit,
@@ -801,7 +802,7 @@ fun HomeScreen(
                 }
             }
 
-            if (show[HomeSection.HINTS.key] != false) {
+            if (showFooterHint && show[HomeSection.HINTS.key] != false) {
                 val hintText = when {
                     movingTile != null -> "Left / Right moves · Down hides · OK sets down"
                     settings.backStartsAmbient -> "Arrows move · OK opens · Hold OK moves or hides · Back for Ambient"

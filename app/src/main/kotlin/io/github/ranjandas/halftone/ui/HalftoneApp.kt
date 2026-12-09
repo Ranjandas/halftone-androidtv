@@ -711,6 +711,7 @@ fun HalftoneApp(
             sessionSeconds = sessionSeconds,
             initialFocusToken = homeFocusToken,
             focusTarget = homeFocusTarget,
+            showFooterHint = activeLayer == ActiveLayer.HOME,
             onOpenApp = { name ->
                 val target = appRepository.resolveAppEntry(name, settings.added, installedApps)
                 if (target == null) {
