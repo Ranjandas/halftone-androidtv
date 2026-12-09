@@ -1,5 +1,6 @@
 package io.github.ranjandas.halftone.ui.components
 
+import android.view.ViewConfiguration
 import androidx.compose.animation.core.SnapSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -17,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -158,6 +160,9 @@ fun HalftoneFocusable(
     val scope = rememberCoroutineScope()
     var holdJob by remember { mutableStateOf<Job?>(null) }
     var longPressTriggered by remember { mutableStateOf(false) }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnLongClick by rememberUpdatedState(onLongClick)
+    val currentOnKeyEvent by rememberUpdatedState(onKeyEvent)
 
     DisposableEffect(Unit) {
         onDispose {
@@ -298,34 +303,64 @@ fun HalftoneFocusable(
                 )
             }
             .onPreviewKeyEvent { ev ->
-                if (onKeyEvent?.invoke(ev) == true) return@onPreviewKeyEvent true
                 val isOk = ev.key == Key.DirectionCenter ||
                     ev.key == Key.Enter ||
                     ev.key == Key.NumPadEnter ||
                     ev.key == Key.Spacebar
+
+                // #73: Once a long-press has triggered on OK, swallow any trailing repeat KeyDowns
+                // and the releasing KeyUp before onKeyEvent (e.g. arrange mode) can see them.
+                if (isOk && longPressTriggered) {
+                    if (ev.type == KeyEventType.KeyUp) {
+                        longPressTriggered = false
+                        holdJob?.cancel()
+                        holdJob = null
+                    }
+                    return@onPreviewKeyEvent true
+                }
+
+                if (currentOnKeyEvent?.invoke(ev) == true) return@onPreviewKeyEvent true
                 if (!isOk) return@onPreviewKeyEvent false
+
+                val nativeEv = ev.nativeKeyEvent
+                val longPressTimeoutMs = ViewConfiguration.getLongPressTimeout().toLong().coerceIn(350L, 550L)
 
                 when (ev.type) {
                     KeyEventType.KeyDown -> {
-                        if (ev.nativeKeyEvent.repeatCount == 0) {
+                        if (nativeEv.repeatCount == 0) {
                             holdJob?.cancel()
                             longPressTriggered = false
-                            if (onLongClick != null) {
+                            if (currentOnLongClick != null) {
                                 holdJob = scope.launch {
-                                    delay(550L)
-                                    longPressTriggered = true
-                                    holdJob = null
-                                    onLongClick.invoke()
+                                    delay(longPressTimeoutMs)
+                                    if (!longPressTriggered) {
+                                        longPressTriggered = true
+                                        holdJob = null
+                                        currentOnLongClick?.invoke()
+                                    }
                                 }
                             }
+                        } else if (currentOnLongClick != null && !longPressTriggered) {
+                            // Android TV sends repeatCount >= 1 (with FLAG_LONG_PRESS on the first repeat)
+                            // for held remote buttons and `adb shell input keyevent --longpress`.
+                            holdJob?.cancel()
+                            holdJob = null
+                            longPressTriggered = true
+                            currentOnLongClick?.invoke()
                         }
                         true
                     }
                     KeyEventType.KeyUp -> {
                         holdJob?.cancel()
                         holdJob = null
-                        if (!longPressTriggered) {
-                            onClick()
+                        val heldLongEnough = currentOnLongClick != null && (
+                            (nativeEv.flags and android.view.KeyEvent.FLAG_CANCELED_LONG_PRESS) != 0 ||
+                                (nativeEv.downTime > 0L && nativeEv.eventTime - nativeEv.downTime >= longPressTimeoutMs)
+                            )
+                        when {
+                            longPressTriggered -> Unit
+                            heldLongEnough -> currentOnLongClick?.invoke()
+                            else -> currentOnClick()
                         }
                         longPressTriggered = false
                         true
@@ -340,6 +375,11 @@ fun HalftoneFocusable(
             }
             .onFocusChanged { state ->
                 focused = state.isFocused
+                if (!state.isFocused) {
+                    holdJob?.cancel()
+                    holdJob = null
+                    longPressTriggered = false
+                }
                 onFocusChanged?.invoke(state.isFocused)
             }
             .combinedClickable(

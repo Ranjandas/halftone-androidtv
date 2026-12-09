@@ -3,7 +3,9 @@ package io.github.ranjandas.halftone.ui.home
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performKeyPress
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
@@ -534,5 +537,84 @@ class HomeScreenTest {
         val weatherBounds = composeRule.onNodeWithTag("weather_card").fetchSemanticsNode().boundsInRoot
         assertTrue("Expected edition_header restored to top >= 0f, got ${editionBounds.top}", editionBounds.top >= 0f)
         assertTrue("Expected weather_card restored to top >= 0f, got ${weatherBounds.top}", weatherBounds.top >= 0f)
+    }
+
+    @Test
+    fun `hold OK on an app tile starts arrange mode without launching the app`() {
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+        val now = ZonedDateTime.of(2026, 12, 8, 12, 0, 0, 0, ZoneId.of("UTC"))
+        var openedApp: String? = null
+        var movingTile by mutableStateOf<String?>(null)
+        var endMoveCount = 0
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                HomeScreen(
+                    settings = ProfileSettings(order = listOf("YouTube", "Netflix"), row = "off"),
+                    profile = ProfileInfo(id = "you", name = "You", ink = 0),
+                    placeName = "Melbourne",
+                    installedApps = emptyList(),
+                    iconPrinter = HalftoneIconPrinter(),
+                    movingTile = movingTile,
+                    previewPart = null,
+                    previewLate = false,
+                    now = now,
+                    sessionSeconds = 0L,
+                    initialFocusToken = 0,
+                    onOpenApp = { openedApp = it },
+                    onStartMove = { movingTile = it },
+                    onMoveStep = { _, _ -> },
+                    onEndMove = { _, _ ->
+                        endMoveCount++
+                        movingTile = null
+                    },
+                    onOpenSettings = {},
+                    onOpenProfiles = {},
+                )
+            }
+        }
+
+        val tile = composeRule.onNodeWithTag("app_tile_Netflix")
+        tile.performScrollTo()
+        tile.performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.waitForIdle()
+
+        // Simulate Android TV held OK: initial down, long-press repeat, trailing repeat, then up.
+        val downTime = 1000L
+        tile.performKeyPress(KeyEvent(AndroidKeyEvent(downTime, downTime, AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DPAD_CENTER, 0)))
+        tile.performKeyPress(
+            KeyEvent(
+                AndroidKeyEvent(
+                    downTime,
+                    downTime + 400L,
+                    AndroidKeyEvent.ACTION_DOWN,
+                    AndroidKeyEvent.KEYCODE_DPAD_CENTER,
+                    1,
+                    0,
+                    -1,
+                    0,
+                    AndroidKeyEvent.FLAG_LONG_PRESS,
+                ),
+            ),
+        )
+        composeRule.waitForIdle()
+        assertEquals("Netflix", movingTile)
+        assertEquals(null, openedApp)
+
+        // Trailing repeat while still holding OK must not exit arrange mode.
+        tile.performKeyPress(KeyEvent(AndroidKeyEvent(downTime, downTime + 460L, AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DPAD_CENTER, 2)))
+        tile.performKeyPress(KeyEvent(AndroidKeyEvent(downTime, downTime + 520L, AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_DPAD_CENTER, 0)))
+        composeRule.waitForIdle()
+
+        assertEquals("Netflix", movingTile)
+        assertEquals(0, endMoveCount)
+        assertEquals(null, openedApp)
+
+        // A fresh short OK press now drops the tile without launching.
+        tile.performKeyPress(KeyEvent(AndroidKeyEvent(2000L, 2000L, AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DPAD_CENTER, 0)))
+        tile.performKeyPress(KeyEvent(AndroidKeyEvent(2000L, 2050L, AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_DPAD_CENTER, 0)))
+        composeRule.waitForIdle()
+        assertEquals(null, movingTile)
+        assertEquals(1, endMoveCount)
     }
 }
