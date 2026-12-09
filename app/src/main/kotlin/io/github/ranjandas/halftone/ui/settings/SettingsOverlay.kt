@@ -41,6 +41,7 @@ import android.graphics.Paint as AndroidPaint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -216,7 +217,7 @@ fun SettingsOverlay(
                 }
             }
 
-            // 1. Theme (7 cards: Follows the day + 6 themes)
+            // 1. Theme (9 cards: Follows the day + 8 themes in a balanced 2-row grid)
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Text(
                     "Theme",
@@ -224,71 +225,81 @@ fun SettingsOverlay(
                     color = palette.soft,
                     modifier = Modifier.semantics { heading() },
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    val autoSelected = settings.theme == "auto"
-                    HalftoneFocusable(
-                        onClick = {
-                            onUpdateSettings { it.copy(theme = "auto") }
-                            onFlash()
-                        },
-                        cornerRadius = 22.dp,
-                        tinted = autoSelected,
-                        selected = autoSelected,
-                        motionMode = motionMode,
-                        modifier = Modifier
-                            .weight(1f)
-                            .then(if (autoSelected) Modifier.focusRequester(initialFocusRequester) else Modifier)
-                            .testTag("theme_auto"),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                val themeCards: List<HalftoneTheme?> = listOf(null) + HalftoneThemes.ALL
+                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    themeCards.chunked(5).forEach { rowCards ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
                         ) {
-                            FollowsDaySwatch(dayThemes = settings.dayThemes)
-                            Text(
-                                text = "Follows the day",
-                                fontSize = 24.sp,
-                                color = palette.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 6.dp),
-                            )
-                        }
-                    }
-
-                    HalftoneThemes.ALL.forEach { theme ->
-                        val isSelected = settings.theme == theme.id
-                        HalftoneFocusable(
-                            onClick = {
-                                onUpdateSettings { it.copy(theme = theme.id) }
-                                onFlash()
-                            },
-                            accentColor = Color(theme.processArgb(0)),
-                            cornerRadius = 22.dp,
-                            tinted = isSelected,
-                            selected = isSelected,
-                            motionMode = motionMode,
-                            modifier = Modifier
-                                .weight(1f)
-                                .then(if (isSelected) Modifier.focusRequester(initialFocusRequester) else Modifier)
-                                .testTag("theme_${theme.id}"),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                ThemeSwatchPreview(theme = theme)
-                                Text(
-                                    text = theme.name,
-                                    fontSize = 24.sp,
-                                    color = palette.ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 6.dp),
-                                )
+                            rowCards.forEach { theme ->
+                                if (theme == null) {
+                                    val autoSelected = settings.theme == "auto"
+                                    HalftoneFocusable(
+                                        onClick = {
+                                            onUpdateSettings { it.copy(theme = "auto") }
+                                            onFlash()
+                                        },
+                                        cornerRadius = 22.dp,
+                                        tinted = autoSelected,
+                                        selected = autoSelected,
+                                        motionMode = motionMode,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .then(if (autoSelected) Modifier.focusRequester(initialFocusRequester) else Modifier)
+                                            .testTag("theme_auto"),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            FollowsDaySwatch(dayThemes = settings.dayThemes)
+                                            Text(
+                                                text = "Follows the day",
+                                                fontSize = 24.sp,
+                                                color = palette.ink,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 6.dp),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    val isSelected = settings.theme == theme.id
+                                    HalftoneFocusable(
+                                        onClick = {
+                                            onUpdateSettings { it.copy(theme = theme.id) }
+                                            onFlash()
+                                        },
+                                        accentColor = Color(theme.processArgb(0)),
+                                        cornerRadius = 22.dp,
+                                        tinted = isSelected,
+                                        selected = isSelected,
+                                        motionMode = motionMode,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .then(if (isSelected) Modifier.focusRequester(initialFocusRequester) else Modifier)
+                                            .testTag("theme_${theme.id}"),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            ThemeSwatchPreview(theme = theme)
+                                            Text(
+                                                text = theme.name,
+                                                fontSize = 24.sp,
+                                                color = palette.ink,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 6.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            repeat(5 - rowCards.size) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -322,7 +333,7 @@ fun SettingsOverlay(
                     rows.forEach { pair ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(56.dp),
+                            horizontalArrangement = Arrangement.spacedBy(48.dp),
                         ) {
                             pair.forEach { part ->
                                 val chosenThemeId = settings.dayThemes[part.key] ?: part.defaultThemeId
@@ -333,11 +344,11 @@ fun SettingsOverlay(
                                 ) {
                                     Text(
                                         text = "${part.label} · from ${ClockAndEdition.formatClockMinutes(bounds[part], settings.h24)}",
-                                        fontSize = 24.sp,
+                                        fontSize = 23.sp,
                                         color = palette.ink,
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        HalftoneThemes.ALL.forEach { t ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        HalftoneThemes.DAY_PART_THEMES.forEach { t ->
                                             val pressed = chosenThemeId == t.id
                                             HalftoneFocusable(
                                                 onClick = {
@@ -351,16 +362,16 @@ fun SettingsOverlay(
                                                 },
                                                 fillOverride = Color(t.paperArgb),
                                                 accentColor = Color(t.processArgb(0)),
-                                                cornerRadius = 14.dp,
+                                                cornerRadius = 13.dp,
                                                 selected = pressed,
                                                 motionMode = motionMode,
                                                 modifier = Modifier
-                                                    .size(width = 58.dp, height = 50.dp)
+                                                    .size(width = 50.dp, height = 46.dp)
                                                     .testTag("daypart_${part.key}_${t.id}"),
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(22.dp)
+                                                        .size(20.dp)
                                                         .clip(CircleShape)
                                                         .background(Color(t.processArgb(0)))
                                                         .border(2.dp, Color(t.inkArgb), CircleShape),
@@ -501,10 +512,21 @@ fun SettingsOverlay(
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     PreferencePairRow(
                         left = {
+                            val isChristmasTheme = settings.theme == HalftoneThemes.CHRISTMAS.id
+                            val motionOptions = if (isChristmasTheme) {
+                                listOf(MotionMode.STILL, MotionMode.CALM).map { it.id to it.label }
+                            } else {
+                                MotionMode.entries.map { it.id to it.label }
+                            }
+                            val currentMotionVal = if (isChristmasTheme && settings.motion == MotionMode.EINK.id) {
+                                MotionMode.CALM.id
+                            } else {
+                                settings.motion
+                            }
                             SegmentedPrefRow(
                                 label = "Wallpaper motion",
-                                options = MotionMode.entries.map { it.id to it.label },
-                                currentValue = settings.motion,
+                                options = motionOptions,
+                                currentValue = currentMotionVal,
                                 testPrefix = "pref_motion",
                                 motionMode = motionMode,
                                 onSelect = { valId -> onUpdateSettings { it.copy(motion = valId) } },
@@ -1451,15 +1473,39 @@ private fun ThemeSwatchPreview(theme: HalftoneTheme) {
             .border(2.dp, Color(0x1F000000), RoundedCornerShape(14.dp)),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            for (i in 0 until 4) {
-                val (dx, dy) = blobOffsets[i]
-                val cx = dx.dp.toPx() + 55.dp.toPx()
-                val cy = dy.dp.toPx() + 55.dp.toPx()
-                drawCircle(
-                    color = Color(withAlpha(theme.processArgb(i), 0.85f)),
-                    radius = 55.dp.toPx(),
-                    center = Offset(cx, cy),
-                )
+            if (theme.id == HalftoneThemes.CHRISTMAS.id) {
+                val pine = Color(theme.processArgb(1))
+                val holly = Color(theme.processArgb(0))
+                val gold = Color(theme.processArgb(2))
+                val slate = Color(theme.processArgb(3))
+                // Soft sky tint & snowy pine tree
+                drawCircle(color = gold.copy(alpha = 0.22f), radius = 58.dp.toPx(), center = Offset(size.width * 0.35f, 18.dp.toPx()))
+                val tree = Path().apply {
+                    moveTo(46.dp.toPx(), 18.dp.toPx())
+                    lineTo(18.dp.toPx(), size.height - 6.dp.toPx())
+                    lineTo(74.dp.toPx(), size.height - 6.dp.toPx())
+                    close()
+                }
+                drawPath(tree, color = pine.copy(alpha = 0.85f))
+                drawCircle(color = gold, radius = 5.5.dp.toPx(), center = Offset(46.dp.toPx(), 16.dp.toPx()))
+                drawCircle(color = holly, radius = 4.dp.toPx(), center = Offset(38.dp.toPx(), 54.dp.toPx()))
+                drawCircle(color = gold, radius = 3.5.dp.toPx(), center = Offset(54.dp.toPx(), 66.dp.toPx()))
+                drawCircle(color = holly, radius = 3.5.dp.toPx(), center = Offset(34.dp.toPx(), 76.dp.toPx()))
+                // Falling snow dots
+                listOf(18f to 22f, 84f to 20f, 108f to 36f, 92f to 58f, 126f to 24f).forEach { (sx, sy) ->
+                    drawCircle(color = slate.copy(alpha = 0.45f), radius = 2.6.dp.toPx(), center = Offset(sx.dp.toPx(), sy.dp.toPx()))
+                }
+            } else {
+                for (i in 0 until 4) {
+                    val (dx, dy) = blobOffsets[i]
+                    val cx = dx.dp.toPx() + 55.dp.toPx()
+                    val cy = dy.dp.toPx() + 55.dp.toPx()
+                    drawCircle(
+                        color = Color(withAlpha(theme.processArgb(i), 0.85f)),
+                        radius = 55.dp.toPx(),
+                        center = Offset(cx, cy),
+                    )
+                }
             }
             // Subtle halftone dot screen overlay (cached BitmapShader)
             dotPaint.shader = HalftoneDotShaderCache.dotMatrixShader(

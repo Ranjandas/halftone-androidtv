@@ -13,6 +13,7 @@ data class HalftoneTheme(
     val processHexes: List<String>,
     val accentHex: String,
     val isDark: Boolean = false,
+    val isSeasonal: Boolean = false,
 ) {
     val paperArgb: Int = parseHexColor(paperHex)
     val inkArgb: Int = parseHexColor(inkHex)
@@ -117,11 +118,47 @@ object HalftoneThemes {
         isDark = true,
     )
 
-    val ALL: List<HalftoneTheme> = listOf(NEWSPRINT, SEAGLASS, RISO, KRAFT, MOSS, NIGHT_PAPER)
+    val EINK = HalftoneTheme(
+        id = "eink",
+        name = "E-Ink",
+        paperHex = "#e6e6e4",
+        inkHex = "#141414",
+        processHexes = listOf("#4a4a4a", "#666666", "#808080", "#595959", "#737373"),
+        accentHex = "#4a4a4a",
+    )
+
+    val CHRISTMAS = HalftoneTheme(
+        id = "christmas",
+        name = "Christmas",
+        paperHex = "#f2ede4",
+        inkHex = "#1d261e",
+        processHexes = listOf("#b84038", "#35684e", "#cf9a3c", "#5b7a91", "#8e5548"),
+        accentHex = "#b84038",
+        isSeasonal = true,
+    )
+
+    val ALL: List<HalftoneTheme> = listOf(
+        NEWSPRINT,
+        SEAGLASS,
+        RISO,
+        KRAFT,
+        MOSS,
+        NIGHT_PAPER,
+        EINK,
+        CHRISTMAS,
+    )
+    val DAY_PART_THEMES: List<HalftoneTheme> = ALL.filter { !it.isSeasonal }
     val BY_ID: Map<String, HalftoneTheme> = ALL.associateBy { it.id }
     val IDS: List<String> = ALL.map { it.id }
 
     fun get(id: String): HalftoneTheme = BY_ID[id] ?: NEWSPRINT
+
+    /**
+     * Christmas supports smooth Flowing and Still modes only; if a user has E-ink steps
+     * selected globally, Christmas automatically runs in Flowing.
+     */
+    fun resolveEffectiveMotionMode(themeId: String, requested: MotionMode): MotionMode =
+        if (themeId == CHRISTMAS.id && requested == MotionMode.EINK) MotionMode.CALM else requested
 }
 
 fun parseHexColor(hex: String): Int {

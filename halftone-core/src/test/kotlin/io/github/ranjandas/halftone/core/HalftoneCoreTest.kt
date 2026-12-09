@@ -21,7 +21,16 @@ class HalftoneCoreTest {
 
     @Test
     fun `themes expose exact hexes and derived palette values`() {
-        assertEquals(6, HalftoneThemes.ALL.size)
+        assertEquals(8, HalftoneThemes.ALL.size)
+        assertEquals(7, HalftoneThemes.DAY_PART_THEMES.size)
+        assertTrue(HalftoneThemes.EINK in HalftoneThemes.DAY_PART_THEMES)
+        assertFalse(HalftoneThemes.CHRISTMAS in HalftoneThemes.DAY_PART_THEMES)
+        assertTrue(HalftoneThemes.CHRISTMAS.isSeasonal)
+        assertFalse(HalftoneThemes.EINK.isSeasonal)
+        assertEquals(MotionMode.CALM, HalftoneThemes.resolveEffectiveMotionMode(HalftoneThemes.CHRISTMAS.id, MotionMode.EINK))
+        assertEquals(MotionMode.STILL, HalftoneThemes.resolveEffectiveMotionMode(HalftoneThemes.CHRISTMAS.id, MotionMode.STILL))
+        assertEquals(MotionMode.EINK, HalftoneThemes.resolveEffectiveMotionMode(HalftoneThemes.EINK.id, MotionMode.EINK))
+
         val newsprint = HalftoneThemes.NEWSPRINT.derivePalette()
         assertFalse(newsprint.isDark)
         assertEquals(0xFFEFE9DC.toInt(), newsprint.paper)
