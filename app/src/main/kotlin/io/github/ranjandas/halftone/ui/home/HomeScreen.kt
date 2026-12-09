@@ -1032,8 +1032,10 @@ private fun AppTileButton(
                             onEndMove(true)
                             true
                         }
-                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.Back, Key.Escape, Key.M -> {
-                            onEndMove(false)
+                        Key.Back, Key.Escape, Key.M -> {
+                            if (ev.nativeKeyEvent.repeatCount == 0) {
+                                onEndMove(false)
+                            }
                             true
                         }
                         else -> false
