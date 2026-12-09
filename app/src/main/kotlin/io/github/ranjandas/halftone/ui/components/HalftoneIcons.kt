@@ -144,6 +144,12 @@ object HalftoneIcons {
         }
     }
 
+    val Moon: ImageVector by lazy {
+        buildIcon("moon") {
+            strokePath("M18.5 14.5 A7 7 0 0 1 9.5 5.5 A7 7 0 1 0 18.5 14.5 z")
+        }
+    }
+
     val Cloud: ImageVector by lazy {
         buildIcon("cloud") {
             strokePath("M7 18 a4.5 4.5 0 0 1 -0.6 -9 A6 6 0 0 1 18 9.5 A4.3 4.3 0 0 1 17.5 18 z")
@@ -153,6 +159,13 @@ object HalftoneIcons {
     val Pc: ImageVector by lazy {
         buildIcon("pc") {
             strokePath("M8 4.5 a3.5 3.5 0 0 1 4.9 3.1 M5.5 3 l0.8 1 M3 7.5 h1")
+            strokePath("M8 20 a4 4 0 0 1 -0.4 -8 a5.2 5.2 0 0 1 10 0.6 a3.7 3.7 0 0 1 -0.6 7.4 z")
+        }
+    }
+
+    val MoonCloud: ImageVector by lazy {
+        buildIcon("moon_cloud") {
+            strokePath("M10.4 4.1 A3.8 3.8 0 0 1 6.2 8.9 A3.8 3.8 0 1 0 11.4 8.2")
             strokePath("M8 20 a4 4 0 0 1 -0.4 -8 a5.2 5.2 0 0 1 10 0.6 a3.7 3.7 0 0 1 -0.6 7.4 z")
         }
     }
@@ -208,8 +221,18 @@ object HalftoneIcons {
 
     val ALL_KEYS: List<String> = listOf(
         "tv", "play", "film", "star", "grid", "music", "globe", "image", "gear",
-        "hdmi", "sun", "cloud", "pc", "rain", "fog", "snow", "storm", "pin", "search",
+        "hdmi", "sun", "moon", "cloud", "pc", "moon_cloud", "rain", "fog", "snow", "storm", "pin", "search",
     )
+
+    fun weatherIconKey(iconKey: String, isDay: Boolean): String = if (isDay) {
+        iconKey
+    } else {
+        when (iconKey) {
+            "sun" -> "moon"
+            "pc" -> "moon_cloud"
+            else -> iconKey
+        }
+    }
 
     fun byKey(key: String): ImageVector? = when (key) {
         "tv" -> Tv
@@ -223,8 +246,10 @@ object HalftoneIcons {
         "gear" -> Gear
         "hdmi" -> Hdmi
         "sun" -> Sun
+        "moon" -> Moon
         "cloud" -> Cloud
         "pc" -> Pc
+        "moon_cloud" -> MoonCloud
         "rain" -> Rain
         "fog" -> Fog
         "snow" -> Snow

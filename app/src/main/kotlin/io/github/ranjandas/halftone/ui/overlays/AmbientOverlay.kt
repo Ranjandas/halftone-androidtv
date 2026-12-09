@@ -31,7 +31,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ranjandas.halftone.core.ClockAndEdition
+import io.github.ranjandas.halftone.core.DayPartCalculator
 import io.github.ranjandas.halftone.core.ForecastData
+import io.github.ranjandas.halftone.ui.components.HalftoneIcons
 import io.github.ranjandas.halftone.ui.components.HalftoneVectorIcon
 import io.github.ranjandas.halftone.ui.theme.HalftoneTypography
 import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
@@ -170,13 +172,21 @@ fun AmbientOverlay(
             )
 
             if (showWeather && forecast != null) {
+                val todayIso = now.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                val sunToday = DayPartCalculator.sunTimes(forecast.days, forecast.sunrise, forecast.sunset, todayIso)
+                val nowMins = now.hour * 60 + now.minute
+                val isDay = if (sunToday != null) {
+                    nowMins in sunToday.riseMinutes until sunToday.setMinutes
+                } else {
+                    forecast.isDay
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.testTag("ambient_weather"),
                 ) {
                     HalftoneVectorIcon(
-                        key = forecast.i,
+                        key = HalftoneIcons.weatherIconKey(forecast.i, isDay),
                         tint = palette.c3.copy(alpha = if (isQuietHours) 0.65f else 0.85f),
                         modifier = Modifier.size(48.dp),
                     )

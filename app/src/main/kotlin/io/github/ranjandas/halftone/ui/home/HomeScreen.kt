@@ -90,6 +90,7 @@ import io.github.ranjandas.halftone.data.AndroidAppEntry
 import io.github.ranjandas.halftone.data.WeatherUiState
 import io.github.ranjandas.halftone.ui.components.HalftoneDotShaderCache
 import io.github.ranjandas.halftone.ui.components.HalftoneFocusable
+import io.github.ranjandas.halftone.ui.components.HalftoneIcons
 import io.github.ranjandas.halftone.ui.components.HalftoneVectorIcon
 import io.github.ranjandas.halftone.ui.components.LocalHalftoneFocused
 import io.github.ranjandas.halftone.ui.components.rememberTileIconColor
@@ -526,12 +527,19 @@ fun HomeScreen(
             }
 
             if (show[HomeSection.WEATHER.key] != false) {
+                val nowMins = displayTime.hour * 60 + displayTime.minute
+                val isDay = if (sunToday != null) {
+                    nowMins in sunToday.riseMinutes until sunToday.setMinutes
+                } else {
+                    weatherState.cache?.data?.isDay ?: true
+                }
                 WeatherCard(
                     placeName = placeName,
                     weatherState = weatherState,
                     unit = settings.unit,
                     h24 = settings.h24,
                     nowMs = now.toInstant().toEpochMilli(),
+                    isDay = isDay,
                     showForecast = show[HomeSection.FORECAST.key] != false,
                     motionMode = motionMode,
                     focusRequester = weatherFocusRequester,
@@ -858,6 +866,7 @@ private fun WeatherCard(
     unit: String,
     h24: Boolean,
     nowMs: Long,
+    isDay: Boolean = true,
     showForecast: Boolean,
     motionMode: MotionMode = MotionMode.CALM,
     focusRequester: FocusRequester? = null,
@@ -918,7 +927,7 @@ private fun WeatherCard(
         ) {
             if (data != null) {
                 HalftoneVectorIcon(
-                    key = data.i,
+                    key = HalftoneIcons.weatherIconKey(data.i, isDay),
                     tint = palette.c3,
                     modifier = Modifier.size(84.dp),
                 )
