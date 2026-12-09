@@ -155,7 +155,8 @@ class SettingsOverlayTest {
         composeRule.onNodeWithTag("open_home_settings").performScrollTo().performClick()
         assertEquals(1, homeSettingsOpened)
 
-        composeRule.onNodeWithTag("settings_done").performScrollTo().performClick()
+        composeRule.onNodeWithTag("settings_header").assertExists()
+        composeRule.onNodeWithTag("settings_done").performClick()
         assertEquals(1, closedCount)
     }
 
@@ -483,5 +484,19 @@ class SettingsOverlayTest {
             .performClick()
         composeRule.onNodeWithTag("toggle_weather")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Off"))
+    }
+
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    @Test
+    fun `SettingsBringIntoViewSpec keeps focused controls inside viewport with margin`() {
+        val viewport = 800f
+        // Item comfortably inside viewport -> no jump
+        assertEquals(0f, SettingsBringIntoViewSpec.calculateScrollDistance(200f, 80f, viewport), 0.1f)
+        // Item partially clipped at top edge -> scrolls up so item lands around 28% from top
+        val topClipScroll = SettingsBringIntoViewSpec.calculateScrollDistance(-20f, 80f, viewport)
+        assertTrue("Expected negative scroll to pull clipped item down, got $topClipScroll", topClipScroll < -100f)
+        // Item below bottom margin -> scrolls down so item lands around 28% from top
+        val bottomClipScroll = SettingsBringIntoViewSpec.calculateScrollDistance(740f, 80f, viewport)
+        assertTrue("Expected positive scroll to bring lower item into pivot, got $bottomClipScroll", bottomClipScroll > 400f)
     }
 }
