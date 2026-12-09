@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -185,16 +186,38 @@ fun HomeScreen(
     fun recordCardLedge(id: String, coords: LayoutCoordinates) {
         if (!isChristmas) return
         val root = rootCoordsRef[0] ?: return
-        if (!root.isAttached || !coords.isAttached) return
+        if (!root.isAttached || !coords.isAttached) {
+            cardLedgesMap.remove(id)
+            return
+        }
+        val rootW = root.size.width.toFloat()
+        val rootH = root.size.height.toFloat()
+        if (rootW <= 0f || rootH <= 0f) return
+        val scale = rootW / 1920f
+
         val pos = root.localPositionOf(coords, Offset.Zero)
         val w = coords.size.width.toFloat()
-        if (w <= 0f) return
-        val inset = minOf(24f, w * 0.2f)
-        // #58: Keep elves clear of the left-aligned "Recent apps" and "Apps" headings.
-        val labelSafeMinX = if (id == "recent_0" || id == "app_0") pos.x + 220f else 0f
-        val left = maxOf(pos.x + inset, labelSafeMinX)
-        val right = pos.x + w - inset
-        if (right - left < 36f) {
+        val h = coords.size.height.toFloat()
+        if (w <= 0f || h <= 0f) {
+            cardLedgesMap.remove(id)
+            return
+        }
+
+        // #58: Drop tiles scrolled outside the visible stage margins so elves never float in empty margins.
+        val stageMargin = 48f * scale
+        if (pos.x + w <= stageMargin || pos.x >= rootW - stageMargin || pos.y < 0f || pos.y > rootH) {
+            cardLedgesMap.remove(id)
+            return
+        }
+
+        val inset = minOf(24f * scale, w * 0.2f)
+        // #58: Exclude a fixed on-screen horizontal band under the left-aligned "Recent apps" / "Apps" headings,
+        // regardless of how far the LazyRow has scrolled.
+        val isRowTile = id.startsWith("recent_") || id.startsWith("app_") || id == "settings_tile"
+        val headingSafeMinX = if (isRowTile) 340f * scale else stageMargin
+        val left = maxOf(pos.x + inset, headingSafeMinX, stageMargin)
+        val right = minOf(pos.x + w - inset, rootW - stageMargin)
+        if (right - left < 44f * scale) {
             cardLedgesMap.remove(id)
             return
         }
@@ -564,6 +587,9 @@ fun HomeScreen(
                                 val hiColor = palette.processColor(baseIdx + 1)
 
                                 val recentId = "recent_$idx"
+                                DisposableEffect(recentId) {
+                                    onDispose { cardLedgesMap.remove(recentId) }
+                                }
                                 HalftoneFocusable(
                                     onClick = { onOpenApp(entry.name) },
                                     accentColor = hiColor,
@@ -639,6 +665,9 @@ fun HomeScreen(
                             } ?: resolveStarterEntry(name, installedApps)
 
                             val appLedgeId = "app_$index"
+                            DisposableEffect(appLedgeId) {
+                                onDispose { cardLedgesMap.remove(appLedgeId) }
+                            }
                             AppTileButton(
                                 name = name,
                                 starterIconKey = IconHalftone.starterIconKey(name),
