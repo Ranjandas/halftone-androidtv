@@ -58,19 +58,19 @@ html[data-theme="eink"] {
 }
 
 html[data-theme="night"] {
-  --paper: #16181c;
-  --paper-elev: rgba(27, 30, 36, 0.86);
-  --paper-solid: #1e222a;
-  --ink: #ece7dc;
-  --ink-soft: rgba(236, 231, 220, 0.76);
-  --ink-muted: rgba(236, 231, 220, 0.52);
-  --rule: rgba(236, 231, 220, 0.14);
-  --rule-strong: rgba(236, 231, 220, 0.28);
-  --accent: #d68567;
-  --accent-2: #7fa2c9;
-  --accent-3: #d9b468;
-  --accent-ink: #16181c;
-  --code-bg: rgba(236, 231, 220, 0.08);
+  --paper: #25272b;
+  --paper-elev: rgba(45, 48, 54, 0.88);
+  --paper-solid: #2d3036;
+  --ink: #ebe5d8;
+  --ink-soft: rgba(235, 229, 216, 0.76);
+  --ink-muted: rgba(235, 229, 216, 0.54);
+  --rule: rgba(235, 229, 216, 0.14);
+  --rule-strong: rgba(235, 229, 216, 0.28);
+  --accent: #d9b56a;
+  --accent-2: #5d7fa3;
+  --accent-3: #b07b5b;
+  --accent-ink: #25272b;
+  --code-bg: rgba(235, 229, 216, 0.08);
   --shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
   --bezel: #0b0c0e;
 }
