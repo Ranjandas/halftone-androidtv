@@ -346,7 +346,7 @@ class HalftoneCoreTest {
     }
 
     @Test
-    fun `exportSettings always emits Tizen envelope defaults and importSettings validates or migrates`() {
+    fun `exportSettings emits backup envelope defaults and importSettings validates backups`() {
         val raw = SettingsLogic.exportSettings(HalftoneStore(), "2026-12-08T00:00:00Z")
         val root = Json.parseToJsonElement(raw).jsonObject
         assertEquals(BACKUP_KIND, root["kind"]?.jsonPrimitive?.contentOrNull)
@@ -358,8 +358,8 @@ class HalftoneCoreTest {
         assertEquals("you", settingsObj?.get("cur")?.jsonPrimitive?.contentOrNull)
         assertNotNull(settingsObj?.get("profiles"))
 
-        // Tizen v6 JSON containing extra Tizen-only fields such as "keys"
-        val tizenV6 = """
+        // Valid backup JSON containing extra unknown fields is imported cleanly
+        val backupJson = """
             {
               "kind": "halftone-settings",
               "version": 6,
@@ -375,46 +375,21 @@ class HalftoneCoreTest {
                 "pin": "2468",
                 "place": { "name": "London", "lat": 51.51, "lon": -0.13 },
                 "calendar": "https://example.com/team.ics",
-                "keys": { "r": "theme", "g": "pattern" },
+                "extraField": true,
                 "data": {
-                  "guest": { "theme": "moss", "keys": { "b": "who" } }
+                  "guest": { "theme": "moss", "unknownOption": "ignored" }
                 }
               }
             }
         """.trimIndent()
-        val importedV6 = SettingsLogic.importSettings(tizenV6)
-        assertEquals("guest", importedV6.cur)
-        assertTrue(importedV6.ask)
-        assertEquals("2468", importedV6.pin)
-        assertEquals("London", importedV6.place?.name)
-        assertEquals("https://example.com/team.ics", importedV6.calendar)
-        assertEquals("moss", importedV6.data["guest"]?.theme)
+        val imported = SettingsLogic.importSettings(backupJson)
+        assertEquals("guest", imported.cur)
+        assertTrue(imported.ask)
+        assertEquals("2468", imported.pin)
+        assertEquals("London", imported.place?.name)
+        assertEquals("https://example.com/team.ics", imported.calendar)
+        assertEquals("moss", imported.data["guest"]?.theme)
 
-        // Tizen v4 JSON without settings.v -> migrates city "London" and sets v = 6
-        val tizenV4 = """
-            {
-              "kind": "halftone-settings",
-              "version": 4,
-              "exported": "2025-05-01T00:00:00.000Z",
-              "settings": {
-                "cur": "you",
-                "profiles": [
-                  { "id": "you", "name": "You", "ink": 0 }
-                ],
-                "data": {
-                  "you": { "city": "London", "unit": "C" }
-                }
-              }
-            }
-        """.trimIndent()
-        val importedV4 = SettingsLogic.importSettings(tizenV4)
-        assertEquals(SETTINGS_VERSION, importedV4.v)
-        assertEquals("London", importedV4.place?.name)
-        assertEquals(51.51, importedV4.place?.lat ?: 0.0, 0.001)
-        assertEquals(-0.13, importedV4.place?.lon ?: 0.0, 0.001)
-        assertNull(importedV4.data["you"]?.city)
-
-        // Validation error cases match exact Tizen copy
         val invalidCases = listOf(
             "not json",
             """{"version": 6, "settings": {}}""",

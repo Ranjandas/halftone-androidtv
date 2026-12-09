@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets
 import java.time.Instant
 
 /**
- * Handles exporting and importing Tizen-compatible `halftone-settings.json` backups across
+ * Handles exporting and importing `halftone-settings.json` backups across
  * SAF document URIs, app-folder fallback files, and web links.
  */
 class BackupRepository(

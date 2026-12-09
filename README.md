@@ -1,13 +1,11 @@
 # Halftone for Android TV
 
-A calm, colour e-paper style launcher for Android TV and Google TV, rewritten natively in Kotlin and Jetpack Compose for TV from [Halftone for Tizen](https://github.com/Ranjandas/halftone). It looks like matte paper printed in soft inks, powered by a GPU-accelerated halftone wallpaper engine.
+A calm, colour e-paper style launcher for Android TV and Google TV, built natively in Kotlin and Jetpack Compose for TV. It looks like matte paper printed in soft inks, powered by a GPU-accelerated halftone wallpaper engine.
 
 - **Website:** https://ranjandas.github.io/halftone-androidtv/
-- **Interactive preview:** https://ranjandas.github.io/halftone-androidtv/preview/
 - **Install guide:** https://ranjandas.github.io/halftone-androidtv/install.html
 - **User guide:** https://ranjandas.github.io/halftone-androidtv/guide.html
 - **Releases & APK downloads:** https://github.com/Ranjandas/halftone-androidtv/releases
-- **Original Tizen project:** https://github.com/Ranjandas/halftone
 
 ## Highlights
 
@@ -15,7 +13,7 @@ A calm, colour e-paper style launcher for Android TV and Google TV, rewritten na
 - **Live weather & calendar:** Open-Meteo primary forecasts with keyless MET Norway fallback, place search or IP auto-detection, offline caching, and private iCal (`.ics` / `webcal://`) next-event line.
 - **Profiles, Kids PIN & OLED care:** Up to 6 family profiles, Kids mode & 4-digit Kids PIN, sub-pixel shift, idle Ambient mode, gentle wind-down warmth, break reminder, and a native Android TV `DreamService` screensaver.
 - **True Home launcher & TV inputs:** Registers `CATEGORY_HOME` + `CATEGORY_LEANBACK_HOME` and switches connected HDMI/tuner inputs via `TvInputManager` (auto-hides inputs on streaming sticks).
-- **Tizen-compatible Backup & Restore:** Reads and writes `halftone-settings.json` (`kind = "halftone-settings"`, schema v4–v6) over SAF/local file, web link, or an ephemeral Wi-Fi **Phone or computer (QR)** web companion.
+- **Backup & Restore:** Reads and writes `halftone-settings.json` (`kind = "halftone-settings"`) over SAF/local file, web link, or an ephemeral Wi-Fi **Phone or computer (QR)** web companion.
 - **About Halftone:** Shows exact version, version code, build date/timestamp, Git commit SHA, build type, Default Home status, display info, GPU renderer, privacy summary, and a QR code to the online user guide.
 
 ## Sideload via ADB

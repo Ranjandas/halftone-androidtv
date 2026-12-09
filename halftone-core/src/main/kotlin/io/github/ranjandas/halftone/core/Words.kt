@@ -4,7 +4,7 @@ data class WordEntry(val word: String, val meaning: String)
 
 /**
  * The morning edition's word of the day, one per day of the year, then round again.
- * Short glosses (159 entries, matching Halftone for Tizen).
+ * Short glosses (159 entries).
  */
 object Words {
     val ALL: List<WordEntry> = listOf(
