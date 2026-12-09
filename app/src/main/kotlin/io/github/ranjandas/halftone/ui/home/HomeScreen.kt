@@ -188,10 +188,18 @@ fun HomeScreen(
         val w = coords.size.width.toFloat()
         if (w <= 0f) return
         val inset = minOf(24f, w * 0.2f)
+        // #58: Keep elves clear of the left-aligned "Recent apps" and "Apps" headings.
+        val labelSafeMinX = if (id == "recent_0" || id == "app_0") pos.x + 220f else 0f
+        val left = maxOf(pos.x + inset, labelSafeMinX)
+        val right = pos.x + w - inset
+        if (right - left < 36f) {
+            cardLedgesMap.remove(id)
+            return
+        }
         cardLedgesMap[id] = ElfLedge(
             id = id,
-            left = pos.x + inset,
-            right = pos.x + w - inset,
+            left = left,
+            right = right,
             top = pos.y,
         )
     }
@@ -601,14 +609,9 @@ fun HomeScreen(
             if (show[HomeSection.APPS.key] != false) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = palette.soft, fontSize = 26.sp)) {
-                                append("Apps")
-                            }
-                            withStyle(SpanStyle(color = palette.soft, fontSize = 20.sp)) {
-                                append("  · hold OK on a tile to move or hide it")
-                            }
-                        },
+                        text = "Apps",
+                        fontSize = 26.sp,
+                        color = palette.soft,
                     )
 
                     LazyRow(
@@ -758,6 +761,11 @@ fun HomeScreen(
             }
 
             if (show[HomeSection.HINTS.key] != false) {
+                val hintText = when {
+                    movingTile != null -> "Left / Right moves · Down hides · OK sets down"
+                    settings.backStartsAmbient -> "Arrows move · OK opens · Hold OK moves or hides · Back for Ambient"
+                    else -> "Arrows move · OK opens · Hold OK moves or hides"
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -765,7 +773,7 @@ fun HomeScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "Arrows move · OK selects · Hold OK arranges · Back closes",
+                        text = hintText,
                         fontSize = 20.sp,
                         color = palette.soft,
                     )
