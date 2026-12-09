@@ -88,15 +88,10 @@ fun HalftoneWallpaper(
                 delay(500L)
             }
         } else {
-            val minFrameDeltaNs = if (!isChristmas && displayedState.fallMotion != FallMotion.NONE) 0L else 32_000_000L
-            var lastUpdateNanos = startNanos
+            // Pace wallpaper animation cleanly at ~30 fps without waking Choreographer on every 60 Hz vsync (#59).
             while (true) {
-                withFrameNanos { frameNanos ->
-                    if (frameNanos - lastUpdateNanos >= minFrameDeltaNs) {
-                        lastUpdateNanos = frameNanos
-                        elapsedSec = ((frameNanos - startNanos) / 1_000_000_000.0).toFloat()
-                    }
-                }
+                elapsedSec = ((System.nanoTime() - startNanos) / 1_000_000_000.0).toFloat()
+                delay(33L)
             }
         }
     }

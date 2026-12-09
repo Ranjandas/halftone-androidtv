@@ -4,16 +4,26 @@ import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import io.github.ranjandas.halftone.core.WallpaperPattern
 import io.github.ranjandas.halftone.ui.theme.HalftoneColors
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+
+/**
+ * Render the AGSL shader into a half-resolution hardware offscreen layer (960x540 on 1080p TVs,
+ * 4x fewer fragment invocations) and composite upscaled with GPU bilinear filtering (#59).
+ */
+private const val AGSL_RENDER_SCALE = 0.5f
 
 private const val HALFTONE_AGSL_SRC = """
 uniform float2 uViewport;
@@ -54,9 +64,14 @@ float valueNoise(float2 p) {
 }
 
 float4 blendBlob(float4 dst, float2 uv, float3 blob, float4 col, float blobOpacity) {
-    float d = length(uv - blob.xy);
-    float inner = blob.z * 0.14;
+    float2 delta = uv - blob.xy;
     float outer = blob.z * 0.65 + 70.0;
+    float d2 = dot(delta, delta);
+    if (d2 >= outer * outer) {
+        return dst;
+    }
+    float d = sqrt(d2);
+    float inner = blob.z * 0.14;
     float radial = 1.0 - smoothstep(inner, outer, d);
     float alpha = clamp(radial * radial * (3.0 - 2.0 * radial), 0.0, 1.0) * blobOpacity;
     float3 outRgb = dst.rgb * (1.0 - alpha) + col.rgb * alpha;
@@ -144,7 +159,7 @@ half4 main(float2 fragCoord) {
 
     // 4. Delicate paper tooth on patterned screens only; Smooth mode is grain-free
     float3 paperWithFibre = washed;
-    if (uPattern != 6) {
+    if (uPattern != 6 && uFibreOpacity > 0.001) {
         float grain = hash21(floor(uv * 0.85));
         float3 fibreColor = mix(float3(0.92, 0.90, 0.87), float3(1.0), grain);
         paperWithFibre = mix(washed, washed * fibreColor, clamp(uFibreOpacity * 0.35, 0.0, 0.35));
@@ -176,47 +191,58 @@ fun AgslWallpaperLayer(
     val shader = remember { RuntimeShader(HALFTONE_AGSL_SRC) }
     val brush = remember(shader) { ShaderBrush(shader) }
 
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val t = elapsedSecProvider()
-        val blobs = BlobAnimator.evaluateBlobs(t, state.motionMode)
-        val fallOffset = BlobAnimator.evaluateFallOffset(t, state.fallMotion, state.motionMode)
-        val inkAlpha = inkAlphaProvider().coerceIn(0f, 1f)
-        val rotRad = -(state.rotationDeg * PI / 180.0).toFloat()
+    Box(modifier = modifier.fillMaxSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize(AGSL_RENDER_SCALE)
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = 1f / AGSL_RENDER_SCALE
+                    scaleY = 1f / AGSL_RENDER_SCALE
+                },
+        ) {
+            val t = elapsedSecProvider()
+            val blobs = BlobAnimator.evaluateBlobs(t, state.motionMode)
+            val fallOffset = BlobAnimator.evaluateFallOffset(t, state.fallMotion, state.motionMode)
+            val inkAlpha = inkAlphaProvider().coerceIn(0f, 1f)
+            val rotRad = -(state.rotationDeg * PI / 180.0).toFloat()
 
-        shader.setFloatUniform("uViewport", size.width, size.height)
-        shader.setFloatUniform("uPaper", palette.paper.red, palette.paper.green, palette.paper.blue, 1f)
-        shader.setFloatUniform("uC1", palette.c1.red, palette.c1.green, palette.c1.blue, 1f)
-        shader.setFloatUniform("uC2", palette.c2.red, palette.c2.green, palette.c2.blue, 1f)
-        shader.setFloatUniform("uC3", palette.c3.red, palette.c3.green, palette.c3.blue, 1f)
-        shader.setFloatUniform("uC4", palette.c4.red, palette.c4.green, palette.c4.blue, 1f)
-        shader.setFloatUniform("uC5", palette.c5.red, palette.c5.green, palette.c5.blue, 1f)
+            shader.setFloatUniform("uViewport", size.width, size.height)
+            shader.setFloatUniform("uPaper", palette.paper.red, palette.paper.green, palette.paper.blue, 1f)
+            shader.setFloatUniform("uC1", palette.c1.red, palette.c1.green, palette.c1.blue, 1f)
+            shader.setFloatUniform("uC2", palette.c2.red, palette.c2.green, palette.c2.blue, 1f)
+            shader.setFloatUniform("uC3", palette.c3.red, palette.c3.green, palette.c3.blue, 1f)
+            shader.setFloatUniform("uC4", palette.c4.red, palette.c4.green, palette.c4.blue, 1f)
+            shader.setFloatUniform("uC5", palette.c5.red, palette.c5.green, palette.c5.blue, 1f)
 
-        shader.setFloatUniform("uBlob1", blobs[0].centerX, blobs[0].centerY, blobs[0].radius)
-        shader.setFloatUniform("uBlob2", blobs[1].centerX, blobs[1].centerY, blobs[1].radius)
-        shader.setFloatUniform("uBlob3", blobs[2].centerX, blobs[2].centerY, blobs[2].radius)
-        shader.setFloatUniform("uBlob4", blobs[3].centerX, blobs[3].centerY, blobs[3].radius)
-        shader.setFloatUniform("uBlob5", blobs[4].centerX, blobs[4].centerY, blobs[4].radius)
+            shader.setFloatUniform("uBlob1", blobs[0].centerX, blobs[0].centerY, blobs[0].radius)
+            shader.setFloatUniform("uBlob2", blobs[1].centerX, blobs[1].centerY, blobs[1].radius)
+            shader.setFloatUniform("uBlob3", blobs[2].centerX, blobs[2].centerY, blobs[2].radius)
+            shader.setFloatUniform("uBlob4", blobs[3].centerX, blobs[3].centerY, blobs[3].radius)
+            shader.setFloatUniform("uBlob5", blobs[4].centerX, blobs[4].centerY, blobs[4].radius)
 
-        val patternIndex = when (state.pattern) {
-            WallpaperPattern.DOTS -> 0
-            WallpaperPattern.LINES -> 1
-            WallpaperPattern.HATCH -> 2
-            WallpaperPattern.DITHER -> 3
-            WallpaperPattern.STIPPLE -> 4
-            WallpaperPattern.RIPPLE -> 5
-            WallpaperPattern.NONE, WallpaperPattern.WEATHER -> 6
+            val patternIndex = when (state.pattern) {
+                WallpaperPattern.DOTS -> 0
+                WallpaperPattern.LINES -> 1
+                WallpaperPattern.HATCH -> 2
+                WallpaperPattern.DITHER -> 3
+                WallpaperPattern.STIPPLE -> 4
+                WallpaperPattern.RIPPLE -> 5
+                WallpaperPattern.NONE, WallpaperPattern.WEATHER -> 6
+            }
+            shader.setIntUniform("uPattern", patternIndex)
+            shader.setFloatUniform("uStep", state.stepPx)
+            shader.setFloatUniform("uRotCosSin", cos(rotRad), sin(rotRad))
+            shader.setFloatUniform("uFallOffset", fallOffset)
+            shader.setFloatUniform("uBlobOpacity", palette.blobOpacity * inkAlpha)
+            shader.setFloatUniform("uFibreOpacity", palette.fibreOpacity)
+            shader.setFloatUniform("uWarm", if (state.warmNightTint) 1f else 0f)
+
+            drawRect(
+                brush = brush,
+                size = size,
+            )
         }
-        shader.setIntUniform("uPattern", patternIndex)
-        shader.setFloatUniform("uStep", state.stepPx)
-        shader.setFloatUniform("uRotCosSin", cos(rotRad), sin(rotRad))
-        shader.setFloatUniform("uFallOffset", fallOffset)
-        shader.setFloatUniform("uBlobOpacity", palette.blobOpacity * inkAlpha)
-        shader.setFloatUniform("uFibreOpacity", palette.fibreOpacity)
-        shader.setFloatUniform("uWarm", if (state.warmNightTint) 1f else 0f)
-
-        drawRect(
-            brush = brush,
-            size = size,
-        )
     }
 }
