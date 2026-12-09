@@ -56,6 +56,19 @@
                 android:name="android.service.dream"
                 android:resource="@xml/halftone_dream" />
         </service>
+
+        <service
+            android:name=".home.HalftoneHomeAccessibilityService"
+            android:exported="false"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/halftone_accessibility_service" />
+        </service>
     </application>
 
 </manifest>

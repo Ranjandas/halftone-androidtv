@@ -121,6 +121,10 @@ fun SettingsOverlay(
     onBackupSaveFile: () -> Unit = {},
     onBackupLoadFile: () -> Unit = {},
     onBackupLoadLink: () -> Unit = {},
+    homeOverrideEnabled: Boolean = true,
+    onToggleHomeOverride: (Boolean) -> Unit = {},
+    onOpenAccessibilitySettings: () -> Unit = {},
+    onOpenStockLauncher: () -> Unit = {},
     onOpenHomeSettings: () -> Unit,
     onOpenDeviceSettings: () -> Unit,
     onFlash: () -> Unit,
@@ -1232,9 +1236,21 @@ fun SettingsOverlay(
                 )
             }
 
-            // 8. About Halftone
+            // 8. Default launcher (no ADB)
+            DefaultLauncherSection(
+                aboutInfo = aboutInfo,
+                homeOverrideEnabled = homeOverrideEnabled,
+                motionMode = motionMode,
+                onToggleHomeOverride = onToggleHomeOverride,
+                onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                onOpenHomeSettings = onOpenHomeSettings,
+                onOpenStockLauncher = onOpenStockLauncher,
+            )
+
+            // 9. About Halftone
             AboutHalftoneSection(
                 aboutInfo = aboutInfo,
+                homeOverrideEnabled = homeOverrideEnabled,
                 motionMode = motionMode,
                 onOpenHomeSettings = onOpenHomeSettings,
             )
@@ -1242,9 +1258,146 @@ fun SettingsOverlay(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DefaultLauncherSection(
+    aboutInfo: AppAboutInfo,
+    homeOverrideEnabled: Boolean,
+    motionMode: MotionMode,
+    onToggleHomeOverride: (Boolean) -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
+    onOpenHomeSettings: () -> Unit,
+    onOpenStockLauncher: () -> Unit,
+) {
+    val palette = LocalHalftonePalette.current
+    val statusText = when {
+        aboutInfo.isDefaultHomeLauncher -> "Active default launcher"
+        aboutInfo.isAccessibilityHomeEnabled && homeOverrideEnabled -> "Active via Accessibility"
+        aboutInfo.isAccessibilityHomeEnabled -> "Accessibility enabled (paused)"
+        else -> "Not enabled yet"
+    }
+
+    Column(
+        modifier = Modifier.testTag("default_launcher_section"),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                "Default launcher (no ADB)",
+                fontSize = 28.sp,
+                color = palette.soft,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = "Make Halftone open on the Home button without ADB — open Accessibility Settings, choose Halftone Home Button, and enable it. Halftone never reads screen contents.",
+                fontSize = 22.sp,
+                color = palette.soft,
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(palette.card)
+                .border(2.dp, palette.rule, RoundedCornerShape(24.dp))
+                .padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Home button takeover",
+                        fontFamily = HalftoneTypography.Literata,
+                        fontSize = 28.sp,
+                        color = palette.ink,
+                    )
+                    Text(
+                        text = "Status: $statusText",
+                        fontSize = 22.sp,
+                        color = palette.soft,
+                        modifier = Modifier.testTag("home_takeover_status"),
+                    )
+                }
+
+                HalftoneFocusable(
+                    onClick = { onToggleHomeOverride(!homeOverrideEnabled) },
+                    selected = homeOverrideEnabled,
+                    cornerRadius = 999.dp,
+                    tinted = true,
+                    motionMode = motionMode,
+                    modifier = Modifier.testTag("home_override_toggle"),
+                ) {
+                    Text(
+                        text = if (homeOverrideEnabled) "Override: On" else "Override: Off",
+                        fontSize = 22.sp,
+                        color = palette.ink,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                    )
+                }
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                HalftoneFocusable(
+                    onClick = onOpenAccessibilitySettings,
+                    cornerRadius = 999.dp,
+                    tinted = true,
+                    motionMode = motionMode,
+                    modifier = Modifier.testTag("open_accessibility_settings"),
+                ) {
+                    Text(
+                        text = "Open Accessibility Settings",
+                        fontSize = 22.sp,
+                        color = palette.ink,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                    )
+                }
+
+                HalftoneFocusable(
+                    onClick = onOpenHomeSettings,
+                    cornerRadius = 999.dp,
+                    tinted = false,
+                    motionMode = motionMode,
+                    modifier = Modifier.testTag("open_home_settings_launcher"),
+                ) {
+                    Text(
+                        text = "Home app settings",
+                        fontSize = 22.sp,
+                        color = palette.ink,
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
+                    )
+                }
+
+                HalftoneFocusable(
+                    onClick = onOpenStockLauncher,
+                    cornerRadius = 999.dp,
+                    tinted = false,
+                    motionMode = motionMode,
+                    modifier = Modifier.testTag("open_stock_launcher"),
+                ) {
+                    Text(
+                        text = "Open stock launcher (15s pause)",
+                        fontSize = 22.sp,
+                        color = palette.ink,
+                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun AboutHalftoneSection(
     aboutInfo: AppAboutInfo,
+    homeOverrideEnabled: Boolean,
     motionMode: MotionMode,
     onOpenHomeSettings: () -> Unit,
 ) {
@@ -1335,7 +1488,12 @@ private fun AboutHalftoneSection(
                 }
                 AboutInfoRow(
                     "Default Home",
-                    if (aboutInfo.isDefaultHomeLauncher) "Active default launcher" else "Not set as default",
+                    when {
+                        aboutInfo.isDefaultHomeLauncher -> "Active default launcher"
+                        aboutInfo.isAccessibilityHomeEnabled && homeOverrideEnabled -> "Active via Accessibility"
+                        aboutInfo.isAccessibilityHomeEnabled -> "Accessibility enabled (paused)"
+                        else -> "Not set as default"
+                    },
                 )
                 AboutInfoRow("Device", aboutInfo.deviceModel)
                 AboutInfoRow("Android TV", "Android ${aboutInfo.androidVersion} (API ${aboutInfo.apiLevel})")
