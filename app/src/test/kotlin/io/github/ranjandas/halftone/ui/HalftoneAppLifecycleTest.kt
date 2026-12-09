@@ -106,6 +106,6 @@ class HalftoneAppLifecycleTest {
         }
         composeRule.mainClock.advanceTimeBy(200L)
         composeRule.onNodeWithTag("settings_tile").assertExists()
-        composeRule.onNodeWithText("Apps  · hold OK on a tile to move or hide it").assertExists()
+        composeRule.onNodeWithText("Apps").assertExists()
     }
 }

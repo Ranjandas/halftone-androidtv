@@ -374,6 +374,13 @@ fun PlacePickerOverlay(
                     )
                 }
             }
+
+            Text(
+                text = "OK searches or selects · Back hides keyboard / closes",
+                fontSize = 20.sp,
+                color = palette.soft,
+                modifier = Modifier.testTag("place_remote_hints"),
+            )
         }
     }
 }

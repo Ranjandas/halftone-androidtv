@@ -1272,6 +1272,26 @@ fun SettingsOverlay(
                 )
             }
             }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.5.dp)
+                    .background(palette.rule),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 48.dp, vertical = 14.dp)
+                    .testTag("settings_remote_hints"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Arrows move · OK changes · Back saves and closes",
+                    fontSize = 20.sp,
+                    color = palette.soft,
+                )
+            }
         }
     }
 }

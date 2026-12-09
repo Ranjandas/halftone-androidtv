@@ -86,7 +86,7 @@ class HomeScreenTest {
         composeRule.onNodeWithText("Good morning").assertExists()
         composeRule.onNodeWithText("Melbourne").assertExists()
         composeRule.onNodeWithText("0:02:05").assertExists()
-        composeRule.onNodeWithText("Arrows move · OK selects · Hold OK arranges · Back closes").assertExists()
+        composeRule.onNodeWithText("Arrows move · OK opens · Hold OK moves or hides").assertExists()
 
         // Hidden tile "Plex" should not appear
         composeRule.onNodeWithTag("app_tile_Plex").assertDoesNotExist()
