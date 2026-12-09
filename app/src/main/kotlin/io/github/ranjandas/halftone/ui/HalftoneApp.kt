@@ -1200,6 +1200,12 @@ fun HalftoneApp(
                 forecast = wx,
                 showWeather = settings.show[io.github.ranjandas.halftone.core.HomeSection.WEATHER.key] != false,
                 nudgeDp = ambientNudge,
+                isQuietHours = SettingsLogic.isQuietHour(
+                    hour = displayNow.hour,
+                    enabled = settings.wind,
+                    fromHour = settings.quietFrom.toIntOrNull() ?: 22,
+                    toHour = settings.quietTo.toIntOrNull() ?: 5,
+                ),
                 showHint = true,
                 onAnyInteraction = { exitAmbient() },
             )

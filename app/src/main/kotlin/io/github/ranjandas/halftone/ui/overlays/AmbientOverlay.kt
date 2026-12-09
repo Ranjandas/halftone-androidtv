@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -42,7 +43,8 @@ private val AMBIENT_DATE_FORMATTER = DateTimeFormatter.ofPattern("EEEE, d MMMM",
 
 /**
  * Full-bleed burn-in-safe Ambient mode & DreamService screensaver content:
- * slow random nudge around center, 260sp tabular Literata clock, date, optional live weather line,
+ * OLED-safe dark veil (dimmer during quiet hours), slow random nudge around center,
+ * low-luminance 260sp tabular Literata clock, date, optional live weather line,
  * and subtle return hint.
  */
 @Composable
@@ -54,6 +56,7 @@ fun AmbientOverlay(
     forecast: ForecastData?,
     showWeather: Boolean,
     nudgeDp: Pair<Int, Int>,
+    isQuietHours: Boolean = false,
     showHint: Boolean = true,
     onAnyInteraction: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -64,6 +67,13 @@ fun AmbientOverlay(
     val formattedDate = now.format(AMBIENT_DATE_FORMATTER)
     val focusRequester = remember { FocusRequester() }
 
+    // #62: Always dim to an OLED-safe dark surface in Ambient mode (even on light themes),
+    // dimming further during Quiet hours while letting halftone / Christmas lights glow softly.
+    val veilAlpha = if (isQuietHours) 0.90f else 0.78f
+    val ambientVeil = Color(0xFF0C0E13).copy(alpha = veilAlpha)
+    val ambientInk = Color(0xFFEBE5D8).copy(alpha = if (isQuietHours) 0.62f else 0.84f)
+    val ambientSoft = Color(0xFFEBE5D8).copy(alpha = if (isQuietHours) 0.42f else 0.60f)
+
     LaunchedEffect(showHint) {
         if (showHint) {
             runCatching { focusRequester.requestFocus() }
@@ -73,7 +83,7 @@ fun AmbientOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(palette.paper.copy(alpha = 0.35f))
+            .background(ambientVeil)
             .then(
                 if (showHint) {
                     Modifier
@@ -117,7 +127,7 @@ fun AmbientOverlay(
                     lineHeight = 221.sp,
                     letterSpacing = (-4).sp,
                     style = TextStyle(fontFeatureSettings = "tnum, lnum"),
-                    color = palette.ink,
+                    color = ambientInk,
                 )
                 Text(
                     text = ":",
@@ -125,7 +135,7 @@ fun AmbientOverlay(
                     fontWeight = FontWeight.Light,
                     fontSize = 260.sp,
                     lineHeight = 221.sp,
-                    color = palette.ink,
+                    color = ambientInk,
                     modifier = Modifier.alpha(if (colonVisible) 1f else 0.12f),
                 )
                 Text(
@@ -136,7 +146,7 @@ fun AmbientOverlay(
                     lineHeight = 221.sp,
                     letterSpacing = (-4).sp,
                     style = TextStyle(fontFeatureSettings = "tnum, lnum"),
-                    color = palette.ink,
+                    color = ambientInk,
                 )
                 if (clock.suffix.isNotEmpty()) {
                     Text(
@@ -144,7 +154,7 @@ fun AmbientOverlay(
                         fontFamily = HalftoneTypography.Figtree,
                         fontWeight = FontWeight.Light,
                         fontSize = 60.sp,
-                        color = palette.soft,
+                        color = ambientSoft,
                         modifier = Modifier.padding(bottom = 26.dp),
                     )
                 }
@@ -155,7 +165,7 @@ fun AmbientOverlay(
                 fontFamily = HalftoneTypography.Literata,
                 fontWeight = FontWeight.Normal,
                 fontSize = 48.sp,
-                color = palette.ink,
+                color = ambientInk,
                 modifier = Modifier.testTag("ambient_date"),
             )
 
@@ -167,13 +177,13 @@ fun AmbientOverlay(
                 ) {
                     HalftoneVectorIcon(
                         key = forecast.i,
-                        tint = palette.c3,
+                        tint = palette.c3.copy(alpha = if (isQuietHours) 0.65f else 0.85f),
                         modifier = Modifier.size(48.dp),
                     )
                     Text(
                         text = "${ClockAndEdition.temperature(forecast.t.toDouble(), unit)} · ${forecast.c} in $placeName",
                         fontSize = 34.sp,
-                        color = palette.soft,
+                        color = ambientSoft,
                     )
                 }
             }
@@ -183,7 +193,7 @@ fun AmbientOverlay(
             Text(
                 text = "Ambient mode · press any button to return",
                 fontSize = 22.sp,
-                color = palette.soft,
+                color = ambientSoft,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 60.dp)
