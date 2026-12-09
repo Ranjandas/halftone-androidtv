@@ -132,8 +132,6 @@ data class ProfileSettingsPatch(
     val recent: List<RecentEntry>? = null,
     val show: Map<String, Boolean>? = null,
     val backStartsAmbient: Boolean? = null,
-    // Legacy v4 Tizen migration compatibility
-    val city: String? = null,
 )
 
 @Serializable
@@ -436,23 +434,13 @@ object SettingsLogic {
     }
 
     /**
-     * Upgrade a loaded [HalftoneStore] from older versions (e.g. Tizen v4/v5) to [SETTINGS_VERSION].
+     * Normalize a loaded [HalftoneStore] so it always has at least one profile, a valid
+     * active profile ID, and the current [SETTINGS_VERSION].
      */
     fun normalizeStore(rawStore: HalftoneStore): HalftoneStore {
-        var store = rawStore
-        if (store.v < 6) {
-            val currentCity = store.data[store.cur]?.city ?: store.data["you"]?.city
-            val migratedPlace = currentCity?.let { SAMPLE_PLACES[it] }?.takeIf { it != DEFAULT_PLACE }
-            val cleanedData = store.data.mapValues { (_, patch) -> patch.copy(city = null) }
-            store = store.copy(
-                v = SETTINGS_VERSION,
-                place = store.place ?: migratedPlace,
-                data = cleanedData,
-            )
-        }
-        val profiles = store.profiles.ifEmpty { defaultProfiles() }
-        val cur = if (profiles.any { it.id == store.cur }) store.cur else profiles.first().id
-        return store.copy(v = SETTINGS_VERSION, cur = cur, profiles = profiles)
+        val profiles = rawStore.profiles.ifEmpty { defaultProfiles() }
+        val cur = if (profiles.any { it.id == rawStore.cur }) rawStore.cur else profiles.first().id
+        return rawStore.copy(v = SETTINGS_VERSION, cur = cur, profiles = profiles)
     }
 
     fun decodeStoreOrFresh(rawJson: String?): HalftoneStore {

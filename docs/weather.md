@@ -19,9 +19,9 @@ Decision (December 2026): **[Open-Meteo](https://open-meteo.com/)** as the prima
 
 ## Automatic Keyless Fallback: MET Norway (`api.met.no`)
 
-On Tizen, MET Norway could not be used from browser JavaScript because browsers restrict setting a custom `User-Agent` header. Native Android (`OkHttp` / `HttpURLConnection`) can set a compliant `User-Agent` (`HalftoneAndroidTV/<version> (https://github.com/Ranjandas/halftone-androidtv)`).
+Native Android (`HttpURLConnection`) can set a compliant `User-Agent` header (`HalftoneAndroidTV/<version> (https://github.com/Ranjandas/halftone-androidtv)`), which MET Norway requires for keyless access.
 
-When Open-Meteo fails or rate-limits a device, Milestone 2's `WeatherProvider` automatically falls back to MET Norway (`Locationforecast 2.0` + `Sunrise 3.0`) so the weather card and *Follows the day* keep working seamlessly. MET Norway data is CC BY 4.0 and requires no API key.
+When Open-Meteo fails or rate-limits a device, `WeatherProvider` automatically falls back to MET Norway (`Locationforecast 2.0` + `Sunrise 3.0`) so the weather card and *Follows the day* keep working seamlessly. MET Norway data is CC BY 4.0 and requires no API key.
 
 ## Alternatives considered
 

@@ -377,7 +377,7 @@ class LanBackupServer {
   </div>
   <section class="card">
     <h2>1. Download backup from TV</h2>
-    <p>Saves a Tizen &amp; Android TV compatible <code>halftone-settings.json</code> copy to this device.</p>
+    <p>Saves a <code>halftone-settings.json</code> backup copy to this device.</p>
     <a class="btn primary" href="$prefix/export">Download backup</a>
   </section>
   <section class="card">
