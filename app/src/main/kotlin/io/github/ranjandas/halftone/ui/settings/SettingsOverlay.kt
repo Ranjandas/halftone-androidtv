@@ -744,30 +744,53 @@ fun SettingsOverlay(
                     )
                     PreferencePairRow(
                         left = {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text("Apps on the home screen", fontSize = 26.sp, color = palette.ink)
-                                HalftoneFocusable(
-                                    onClick = onOpenAddApps,
-                                    cornerRadius = 999.dp,
-                                    tinted = false,
-                                    motionMode = motionMode,
-                                    modifier = Modifier.testTag("open_add_apps"),
-                                ) {
-                                    Text(
-                                        text = "Add an app",
-                                        fontSize = 23.sp,
-                                        color = palette.ink,
-                                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                                    )
-                                }
-                            }
+                            SegmentedPrefRow(
+                                label = "Show all installed apps",
+                                options = listOf("true" to "On", "false" to "Off"),
+                                currentValue = settings.showAllApps.toString(),
+                                testPrefix = "pref_show_all_apps",
+                                motionMode = motionMode,
+                                onSelect = { valId ->
+                                    onUpdateSettings { it.copy(showAllApps = valId == "true") }
+                                },
+                            )
                         },
                         right = {
-                            if (settings.row == RowMode.PINNED.id) {
+                            if (!settings.showAllApps) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Apps on the home screen", fontSize = 26.sp, color = palette.ink)
+                                    HalftoneFocusable(
+                                        onClick = onOpenAddApps,
+                                        cornerRadius = 999.dp,
+                                        tinted = false,
+                                        motionMode = motionMode,
+                                        modifier = Modifier.testTag("open_add_apps"),
+                                    ) {
+                                        Text(
+                                            text = "Add an app",
+                                            fontSize = 23.sp,
+                                            color = palette.ink,
+                                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                                        )
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    text = "All installed apps appear automatically. Hold OK on any tile to reorder or hide.",
+                                    fontSize = 21.sp,
+                                    color = palette.soft,
+                                    modifier = Modifier.testTag("all_apps_auto_hint"),
+                                )
+                            }
+                        },
+                    )
+                    if (settings.row == RowMode.PINNED.id) {
+                        PreferencePairRow(
+                            left = {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -793,9 +816,10 @@ fun SettingsOverlay(
                                         )
                                     }
                                 }
-                            }
-                        },
-                    )
+                            },
+                            right = {},
+                        )
+                    }
                     PreferencePairRow(
                         left = {
                             SegmentedPrefRow(

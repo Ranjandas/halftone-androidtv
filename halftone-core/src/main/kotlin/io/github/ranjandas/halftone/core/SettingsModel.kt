@@ -102,6 +102,7 @@ data class ProfileSettings(
     val recent: List<RecentEntry> = emptyList(),
     val show: Map<String, Boolean> = HomeSection.defaultVisibility(),
     val backStartsAmbient: Boolean = false,
+    val showAllApps: Boolean = true,
 )
 
 /**
@@ -132,6 +133,7 @@ data class ProfileSettingsPatch(
     val recent: List<RecentEntry>? = null,
     val show: Map<String, Boolean>? = null,
     val backStartsAmbient: Boolean? = null,
+    val showAllApps: Boolean? = null,
 )
 
 @Serializable
@@ -212,6 +214,7 @@ object SettingsLogic {
                 HomeSection.INPUTS.key to false,
                 HomeSection.EDITION.key to false,
             ),
+            showAllApps = false,
         )
     }
 
@@ -224,6 +227,7 @@ object SettingsLogic {
         knownThemes: Set<String> = HalftoneThemes.BY_ID.keys,
         knownPatterns: Set<String> = WallpaperPattern.ALL_IDS.toSet(),
         knownBuiltInApps: List<String> = defaults.order,
+        allInstalledApps: List<String> = emptyList(),
     ): ProfileSettings {
         val p = patch ?: ProfileSettingsPatch()
         val theme = p.theme?.takeIf { it == "auto" || it in knownThemes } ?: defaults.theme
@@ -237,9 +241,15 @@ object SettingsLogic {
         val psize = p.psize?.takeIf { it == "fine" || it == "coarse" } ?: defaults.psize
         val unit = p.unit?.takeIf { it == "C" || it == "F" } ?: defaults.unit
         val icons = p.icons?.takeIf { it in IconStyle.entries.map { e -> e.id } } ?: defaults.icons
+        val showAllApps = p.showAllApps ?: defaults.showAllApps
 
         val added = cleanAdded(p.added ?: defaults.added, knownBuiltInApps)
-        val allApps = knownBuiltInApps + added.map { it.name }.filter { it !in knownBuiltInApps }
+        val allApps = if (showAllApps && allInstalledApps.isNotEmpty()) {
+            val installedSet = allInstalledApps.toSet()
+            (knownBuiltInApps.filter { it in installedSet } + allInstalledApps).distinct()
+        } else {
+            knownBuiltInApps + added.map { it.name }.filter { it !in knownBuiltInApps }
+        }
         val savedOrder = p.order ?: defaults.order
         val order = savedOrder.filter { it in allApps } + allApps.filter { it !in savedOrder }
         val hidden = (p.hidden ?: defaults.hidden).filter { it in allApps }.distinct()
@@ -282,6 +292,7 @@ object SettingsLogic {
             recent = recent,
             show = rawShow,
             backStartsAmbient = p.backStartsAmbient ?: defaults.backStartsAmbient,
+            showAllApps = showAllApps,
         )
     }
 
@@ -313,6 +324,7 @@ object SettingsLogic {
             recent = current.recent.takeIf { it != defaults.recent },
             show = showDiff,
             backStartsAmbient = current.backStartsAmbient.takeIf { it != defaults.backStartsAmbient },
+            showAllApps = current.showAllApps.takeIf { it != defaults.showAllApps },
         )
     }
 
