@@ -95,11 +95,16 @@ class ThemeAndWallpaperTest {
     }
 
     @Test
-    fun `all 19 halftone icons and timer resolve`() {
-        assertEquals(19, HalftoneIcons.ALL_KEYS.size)
+    fun `all 21 halftone icons and timer resolve`() {
+        assertEquals(21, HalftoneIcons.ALL_KEYS.size)
         for (key in HalftoneIcons.ALL_KEYS + "timer") {
             assertNotNull("Missing icon $key", HalftoneIcons.byKey(key))
         }
+        assertEquals("sun", HalftoneIcons.weatherIconKey("sun", isDay = true))
+        assertEquals("moon", HalftoneIcons.weatherIconKey("sun", isDay = false))
+        assertEquals("pc", HalftoneIcons.weatherIconKey("pc", isDay = true))
+        assertEquals("moon_cloud", HalftoneIcons.weatherIconKey("pc", isDay = false))
+        assertEquals("rain", HalftoneIcons.weatherIconKey("rain", isDay = false))
     }
 
     @Test
