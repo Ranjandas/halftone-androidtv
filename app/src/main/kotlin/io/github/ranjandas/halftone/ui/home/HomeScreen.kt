@@ -139,6 +139,7 @@ fun HomeScreen(
     onEndMove: (String, Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenProfiles: () -> Unit,
+    onOpenWeather: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalHalftonePalette.current
@@ -174,6 +175,7 @@ fun HomeScreen(
     val firstFocusRequester = remember { FocusRequester() }
     val settingsFocusRequester = remember { FocusRequester() }
     val profilesFocusRequester = remember { FocusRequester() }
+    val weatherFocusRequester = remember { FocusRequester() }
     val scrollState = rememberScrollState()
     val scrollScope = rememberCoroutineScope()
     val rootCoordsRef = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -233,7 +235,8 @@ fun HomeScreen(
         val target = when (focusTarget) {
             HomeFocusTarget.SETTINGS -> settingsFocusRequester
             HomeFocusTarget.PROFILES -> profilesFocusRequester
-            HomeFocusTarget.WEATHER, HomeFocusTarget.DEFAULT -> firstFocusRequester
+            HomeFocusTarget.WEATHER -> weatherFocusRequester
+            HomeFocusTarget.DEFAULT -> firstFocusRequester
         }
         if (focusTarget != HomeFocusTarget.SETTINGS && scrollState.value > 0) {
             scrollState.scrollTo(0)
@@ -465,7 +468,7 @@ fun HomeScreen(
                         }
                     }
 
-                    val profileHi = palette.processColor(profile.ink)
+                    val profileHi = profileInkColor(profile.ink, palette.isDark)
                     HalftoneFocusable(
                         onClick = onOpenProfiles,
                         accentColor = profileHi,
@@ -501,6 +504,10 @@ fun HomeScreen(
                     h24 = settings.h24,
                     nowMs = now.toInstant().toEpochMilli(),
                     showForecast = show[HomeSection.FORECAST.key] != false,
+                    motionMode = motionMode,
+                    focusRequester = weatherFocusRequester,
+                    onFocused = { scrollToTopIfNeeded() },
+                    onClick = onOpenWeather,
                 )
             }
         }
@@ -801,6 +808,10 @@ private fun WeatherCard(
     h24: Boolean,
     nowMs: Long,
     showForecast: Boolean,
+    motionMode: MotionMode = MotionMode.CALM,
+    focusRequester: FocusRequester? = null,
+    onFocused: () -> Unit = {},
+    onClick: () -> Unit = {},
 ) {
     val palette = LocalHalftonePalette.current
     val isChristmas = palette.themeId == HalftoneThemes.CHRISTMAS.id
@@ -813,14 +824,22 @@ private fun WeatherCard(
     )
 
     Box(modifier = Modifier.width(580.dp)) {
+        HalftoneFocusable(
+            onClick = onClick,
+            cornerRadius = 28.dp,
+            tinted = false,
+            motionMode = motionMode,
+            onFocusChanged = { if (it) onFocused() },
+            contentAlignment = Alignment.TopStart,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .testTag("weather_card"),
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(palette.card)
-                .border(2.dp, palette.rule, RoundedCornerShape(28.dp))
-                .padding(20.dp)
-                .testTag("weather_card"),
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
         Row(
@@ -950,6 +969,7 @@ private fun WeatherCard(
                     }
                 }
             }
+        }
         }
         }
 
@@ -1137,6 +1157,31 @@ private fun AppTileIcon(
     }
 }
 
+/**
+ * #65: Stable matte-print profile hues that keep each profile's chosen colour recognizable
+ * across all themes (Christmas, Riso, Newsprint, E-Ink, Night paper, etc.), adjusting only
+ * lightness slightly on dark themes for crisp contrast.
+ */
+fun profileInkColor(ink: Int, isDark: Boolean): Color {
+    val lightPalette = listOf(
+        Color(0xFFC85A4B), // 0: Terracotta Red
+        Color(0xFF3E7A5C), // 1: Pine Green
+        Color(0xFFD4A03E), // 2: Warm Gold
+        Color(0xFF4E74A6), // 3: Slate Blue
+        Color(0xFF856099), // 4: Plum Purple
+    )
+    val darkPalette = listOf(
+        Color(0xFFD97A6C), // 0: Terracotta Red
+        Color(0xFF5EA380), // 1: Pine Green
+        Color(0xFFE3B861), // 2: Warm Gold
+        Color(0xFF7397C7), // 3: Slate Blue
+        Color(0xFFA582B8), // 4: Plum Purple
+    )
+    val list = if (isDark) darkPalette else lightPalette
+    val idx = ((ink % list.size) + list.size) % list.size
+    return list[idx]
+}
+
 @Composable
 fun ProfileAvatarCircle(
     profile: ProfileInfo,
@@ -1144,8 +1189,8 @@ fun ProfileAvatarCircle(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalHalftonePalette.current
-    val hi = palette.processColor(profile.ink)
-    val bg = Color(colorMix(hi.toArgb(), palette.paper.toArgb(), 0.60f))
+    val hi = profileInkColor(profile.ink, palette.isDark)
+    val bg = Color(colorMix(hi.toArgb(), palette.paper.toArgb(), 0.56f))
 
     Box(
         modifier = modifier

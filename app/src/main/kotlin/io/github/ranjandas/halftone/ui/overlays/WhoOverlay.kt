@@ -22,6 +22,7 @@ import io.github.ranjandas.halftone.core.MotionMode
 import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.ui.components.HalftoneFocusable
 import io.github.ranjandas.halftone.ui.home.ProfileAvatarCircle
+import io.github.ranjandas.halftone.ui.home.profileInkColor
 import io.github.ranjandas.halftone.ui.theme.HalftoneTypography
 import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
 
@@ -68,7 +69,7 @@ fun WhoOverlay(
                 profiles.forEach { profile ->
                     HalftoneFocusable(
                         onClick = { onSelectProfile(profile) },
-                        accentColor = palette.processColor(profile.ink),
+                        accentColor = profileInkColor(profile.ink, palette.isDark),
                         cornerRadius = 28.dp,
                         tinted = false,
                         selected = profile.id == currentProfileId,

@@ -239,6 +239,7 @@ fun HalftoneApp(
     var flashNonce by remember { mutableIntStateOf(0) }
     var homeFocusToken by remember { mutableIntStateOf(0) }
     var homeFocusTarget by remember { mutableStateOf(HomeFocusTarget.DEFAULT) }
+    var placeOpenedFromHome by remember { mutableStateOf(false) }
     var settingsReturnTag by remember { mutableStateOf<String?>(null) }
     val settingsScrollState = rememberScrollState()
     var aboutInfo by remember { mutableStateOf(DeviceInfoProvider.collect(context)) }
@@ -633,8 +634,17 @@ fun HalftoneApp(
                             activeLayer = ActiveLayer.SETTINGS
                             true
                         }
-                        activeLayer == ActiveLayer.PLACE ||
-                            activeLayer == ActiveLayer.CALENDAR ||
+                        activeLayer == ActiveLayer.PLACE -> {
+                            if (placeOpenedFromHome) {
+                                placeOpenedFromHome = false
+                                activeLayer = ActiveLayer.HOME
+                                homeFocusToken++
+                            } else {
+                                activeLayer = ActiveLayer.SETTINGS
+                            }
+                            true
+                        }
+                        activeLayer == ActiveLayer.CALENDAR ||
                             activeLayer == ActiveLayer.ADD_APP ||
                             activeLayer == ActiveLayer.PINNED_APPS ||
                             activeLayer == ActiveLayer.BACKUP_QR -> {
@@ -739,6 +749,12 @@ fun HalftoneApp(
                 homeFocusTarget = HomeFocusTarget.PROFILES
                 activeLayer = ActiveLayer.WHO
             },
+            onOpenWeather = {
+                movingTile = null
+                homeFocusTarget = HomeFocusTarget.WEATHER
+                placeOpenedFromHome = true
+                activeLayer = ActiveLayer.PLACE
+            },
         )
         }
 
@@ -771,6 +787,7 @@ fun HalftoneApp(
                 onPreviewPartChange = { previewPart = it },
                 onPreviewLateChange = { previewLate = it },
                 onOpenPlacePicker = {
+                    placeOpenedFromHome = false
                     settingsReturnTag = "open_place_picker"
                     activeLayer = ActiveLayer.PLACE
                 },
@@ -1009,9 +1026,23 @@ fun HalftoneApp(
                         resolvedWeatherRepo.refreshIfNeeded(nextPlace, force = true)
                     }
                     showToast("Weather for ${picked.name}")
-                    activeLayer = ActiveLayer.SETTINGS
+                    if (placeOpenedFromHome) {
+                        placeOpenedFromHome = false
+                        activeLayer = ActiveLayer.HOME
+                        homeFocusToken++
+                    } else {
+                        activeLayer = ActiveLayer.SETTINGS
+                    }
                 },
-                onClose = { activeLayer = ActiveLayer.SETTINGS },
+                onClose = {
+                    if (placeOpenedFromHome) {
+                        placeOpenedFromHome = false
+                        activeLayer = ActiveLayer.HOME
+                        homeFocusToken++
+                    } else {
+                        activeLayer = ActiveLayer.SETTINGS
+                    }
+                },
             )
         }
 
