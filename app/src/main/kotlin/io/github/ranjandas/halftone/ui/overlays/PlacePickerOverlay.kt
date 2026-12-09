@@ -275,9 +275,10 @@ fun PlacePickerOverlay(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 120.dp, max = 360.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .heightIn(min = 120.dp, max = 388.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 val msg = statusMsg
                 if (msg != null) {
