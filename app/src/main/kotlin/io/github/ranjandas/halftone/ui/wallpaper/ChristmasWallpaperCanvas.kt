@@ -82,6 +82,154 @@ private fun buildSnowflakeSeeds(): List<SnowflakeSeed> = List(56) { i ->
     )
 }
 
+private const val COS_60 = 0.5f
+private const val SIN_60 = 0.8660254f
+
+private val FOUR_POINT_UNIT_X = FloatArray(8) { i ->
+    val rad = if (i % 2 == 0) 1f else 0.34f
+    (cos(i * (PI / 4.0)) * rad).toFloat()
+}
+private val FOUR_POINT_UNIT_Y = FloatArray(8) { i ->
+    val rad = if (i % 2 == 0) 1f else 0.34f
+    (sin(i * (PI / 4.0)) * rad).toFloat()
+}
+private val FIVE_POINT_UNIT_X = FloatArray(10) { i ->
+    val rad = if (i % 2 == 0) 1f else 0.44f
+    (cos(-PI / 2.0 + i * (PI / 5.0)) * rad).toFloat()
+}
+private val FIVE_POINT_UNIT_Y = FloatArray(10) { i ->
+    val rad = if (i % 2 == 0) 1f else 0.44f
+    (sin(-PI / 2.0 + i * (PI / 5.0)) * rad).toFloat()
+}
+
+private class ChristmasStaticGeometry {
+    val fairyWirePath: Path = Path().apply {
+        val swags = 6
+        val w = 1920f / swags
+        for (s in 0 until swags) {
+            val x0 = s * w
+            val x1 = (s + 1) * w
+            val xm = x0 + w * 0.5f
+            moveTo(x0, 2f)
+            quadraticTo(xm, 24f, x1, 2f)
+        }
+    }
+
+    val fairyBulbs: List<Offset> = buildList(30) {
+        val swags = 6
+        val w = 1920f / swags
+        for (s in 0 until swags) {
+            val x0 = s * w
+            val x1 = (s + 1) * w
+            val xm = x0 + w * 0.5f
+            for (b in 1..5) {
+                val u = b / 6f
+                val inv = 1f - u
+                val bx = inv * inv * x0 + 2f * inv * u * xm + u * u * x1
+                val by = inv * inv * 2f + 2f * inv * u * 24f + u * u * 2f
+                add(Offset(bx, by))
+            }
+        }
+    }
+
+    val hill1Path: Path = Path().apply {
+        moveTo(920f, 1080f)
+        quadraticTo(1360f, 825f, 1920f, 910f)
+        lineTo(1920f, 1080f)
+        close()
+    }
+
+    val hill2Path: Path = Path().apply {
+        moveTo(1180f, 1080f)
+        quadraticTo(1560f, 880f, 1920f, 960f)
+        lineTo(1920f, 1080f)
+        close()
+    }
+
+    val cottageRoofPath: Path = Path().apply {
+        val cx = 1468f
+        val cBaseY = 992f
+        moveTo(cx - 10f, cBaseY - 44f)
+        lineTo(cx + 46f, cBaseY - 84f)
+        lineTo(cx + 102f, cBaseY - 44f)
+        close()
+    }
+
+    val pine1Path: Path = buildPinePath(1785f, 968f, 192f, 94f)
+    val pine2Path: Path = buildPinePath(1692f, 986f, 148f, 76f)
+    val pine3Path: Path = buildPinePath(1860f, 996f, 122f, 64f)
+    val pine4Path: Path = buildPinePath(1590f, 1006f, 108f, 58f)
+
+    val santaRunnerPath: Path = Path().apply {
+        moveTo(-36f, 17f)
+        quadraticTo(0f, 23f, 34f, 17f)
+        quadraticTo(44f, 15f, 46f, 4f)
+    }
+    val santaBodyPath: Path = Path().apply {
+        moveTo(-32f, 13f)
+        lineTo(-36f, -9f)
+        quadraticTo(-18f, -6f, -8f, 2f)
+        lineTo(22f, 2f)
+        quadraticTo(30f, -5f, 32f, 13f)
+        close()
+    }
+    val santaHatPath: Path = Path().apply {
+        moveTo(-2f, -20f)
+        quadraticTo(3f, -34f, -10f, -28f)
+        lineTo(10f, -20f)
+        close()
+    }
+    val santaReinsPath: Path = Path().apply {
+        moveTo(11f, -9f)
+        quadraticTo(60f, 2f, 168f, -8f)
+    }
+    val reindeerNeckPath: Path = Path().apply {
+        moveTo(9f, -3f)
+        lineTo(17f, -14f)
+        lineTo(24f, -12f)
+        lineTo(14f, 1f)
+        close()
+    }
+
+    val angelBackWingPath: Path = Path().apply {
+        moveTo(-6f, -10f)
+        cubicTo(-24f, -32f, -46f, -24f, -40f, -6f)
+        cubicTo(-30f, 0f, -16f, -2f, -6f, -6f)
+        close()
+    }
+    val angelGownPath: Path = Path().apply {
+        moveTo(2f, -10f)
+        cubicTo(-10f, 0f, -26f, 12f, -38f, 16f)
+        quadraticTo(-14f, 24f, 8f, 12f)
+        quadraticTo(14f, 2f, 8f, -10f)
+        close()
+    }
+    val angelSashPath: Path = Path().apply {
+        moveTo(-4f, 0f)
+        quadraticTo(4f, 3f, 10f, 0f)
+    }
+    val angelFrontWingPath: Path = Path().apply {
+        moveTo(-3f, -6f)
+        cubicTo(-23f, -24f, -45f, -14f, -35f, 4f)
+        cubicTo(-23f, 8f, -11f, 4f, -3f, -1f)
+        close()
+    }
+
+    val scratchStarPath: Path = Path()
+
+    private fun buildPinePath(cx: Float, baseY: Float, h: Float, w: Float): Path = Path().apply {
+        for (tier in 0 until 3) {
+            val ty = baseY - h * (0.35f + tier * 0.28f)
+            val tw = w * (1f - tier * 0.22f)
+            val th = h * 0.42f
+            moveTo(cx, ty - th)
+            lineTo(cx - tw * 0.5f, ty)
+            lineTo(cx + tw * 0.5f, ty)
+            close()
+        }
+    }
+}
+
 /**
  * Seasonal Christmas animated wallpaper drawn in a single 1920x1080-normalized Canvas pass
  * with zero Compose recomposition. Supports [MotionMode.CALM] (Flowing) and [MotionMode.STILL].
@@ -95,7 +243,31 @@ fun ChristmasWallpaperLayer(
     modifier: Modifier = Modifier,
 ) {
     val flakes = remember { buildSnowflakeSeeds() }
+    val geo = remember { ChristmasStaticGeometry() }
     val isStill = motionMode == MotionMode.STILL
+    val skyBrush = remember(palette.isDark, palette.c3, palette.c4) {
+        if (palette.isDark) {
+            Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0.0f to Color(0xFF0E1524).copy(alpha = 0.85f),
+                    0.65f to Color(0xFF1A2740).copy(alpha = 0.65f),
+                    1.0f to Color(0xFF23324D).copy(alpha = 0.45f),
+                ),
+                startY = 0f,
+                endY = 1080f,
+            )
+        } else {
+            Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to palette.c3.copy(alpha = 0.12f),
+                    0.55f to palette.c4.copy(alpha = 0.07f),
+                    1.0f to Color.Transparent,
+                ),
+                center = Offset(1320f, 240f),
+                radius = 860f,
+            )
+        }
+    }
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val sx = size.width / 1920f
@@ -115,19 +287,12 @@ fun ChristmasWallpaperLayer(
             val cinnamon = palette.c5
 
             // 1. Soft winter sky glow (warm candlelight by day, starry midnight navy at night)
+            drawRect(
+                brush = skyBrush,
+                size = Size(1920f, 1080f),
+                alpha = inkAlpha,
+            )
             if (palette.isDark) {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color(0xFF0E1524).copy(alpha = 0.85f * inkAlpha),
-                            0.65f to Color(0xFF1A2740).copy(alpha = 0.65f * inkAlpha),
-                            1.0f to Color(0xFF23324D).copy(alpha = 0.45f * inkAlpha),
-                        ),
-                        startY = 0f,
-                        endY = 1080f,
-                    ),
-                    size = Size(1920f, 1080f),
-                )
                 for (i in 0 until 24) {
                     val sxPos = ((i * 239 + 83) % 1840) + 40f
                     val syPos = ((i * 131 + 47) % 520) + 30f
@@ -138,26 +303,14 @@ fun ChristmasWallpaperLayer(
                         center = Offset(sxPos, syPos),
                     )
                 }
-            } else {
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.0f to warmGold.copy(alpha = 0.12f * inkAlpha),
-                            0.55f to winterSlate.copy(alpha = 0.07f * inkAlpha),
-                            1.0f to Color.Transparent,
-                        ),
-                        center = Offset(1320f, 240f),
-                        radius = 860f,
-                    ),
-                    size = Size(1920f, 1080f),
-                )
             }
 
             // 2. Twinkling warm fairy lights along upper bezel
-            drawFairyLights(sec = sec, isStill = isStill, palette = palette, inkAlpha = inkAlpha)
+            drawFairyLights(geo = geo, sec = sec, isStill = isStill, palette = palette, inkAlpha = inkAlpha)
 
             // 3. Soft snowy lower-right horizon + cozy cottage + snowman + pines + wrapped gift boxes
             drawWinterHorizon(
+                geo = geo,
                 sec = sec,
                 isStill = isStill,
                 palette = palette,
@@ -180,24 +333,20 @@ fun ChristmasWallpaperLayer(
                     val y = y0 + dy * sp
                     val alpha = sin(sp * PI.toFloat()) * inkAlpha
                     drawLine(
-                        brush = Brush.linearGradient(
-                            colors = listOf(warmGold.copy(alpha = 0.72f * alpha), Color.Transparent),
-                            start = Offset(x, y),
-                            end = Offset(x - dx * 0.18f, y - dy * 0.18f),
-                        ),
+                        color = warmGold.copy(alpha = 0.45f * alpha),
                         start = Offset(x, y),
                         end = Offset(x - dx * 0.18f, y - dy * 0.18f),
                         strokeWidth = 2.6f,
                         cap = StrokeCap.Round,
                     )
-                    drawFourPointStar(Offset(x, y), 8f, warmGold, 0.85f * alpha, sp * 340f)
+                    drawFourPointStar(Offset(x, y), 8f, warmGold, 0.85f * alpha, sp * 340f, geo.scratchStarPath)
                 }
             }
 
             // 5. Full-screen red-suited Santa & reindeer sleigh + graceful golden-wand Angel
             if (isStill) {
-                drawSantaSleigh(1040f, 440f, 1f, 0f, palette, inkAlpha)
-                val wandTip = drawAngel(1320f, 610f, -1f, 0f, palette, inkAlpha)
+                drawSantaSleigh(geo, 1040f, 440f, 1f, 0f, palette, inkAlpha)
+                val wandTip = drawAngel(geo, 1320f, 610f, -1f, 0f, palette, inkAlpha)
                 for (i in 0 until 6) {
                     drawFourPointStar(
                         center = Offset(wandTip.x - i * 16f, wandTip.y + i * 8f),
@@ -205,6 +354,7 @@ fun ChristmasWallpaperLayer(
                         color = warmGold,
                         alpha = (0.55f - i * 0.07f) * inkAlpha,
                         rotationDeg = i * 28f,
+                        scratchPath = geo.scratchStarPath,
                     )
                 }
             } else {
@@ -216,7 +366,7 @@ fun ChristmasWallpaperLayer(
                     val p = santaPhase / 14f
                     val path = SANTA_FLIGHT_PATHS[santaRunIdx % SANTA_FLIGHT_PATHS.size]
                     val pos = evalFlightPath(path, p, sec)
-                    drawSantaSleigh(pos.x, pos.y, path.dir, sec, palette, inkAlpha)
+                    drawSantaSleigh(geo, pos.x, pos.y, path.dir, sec, palette, inkAlpha)
                 }
 
                 // Angel crosses every 31s (staggered, active for 13s) with frequent golden wand star sprinkles
@@ -227,7 +377,7 @@ fun ChristmasWallpaperLayer(
                     val p = angelPhase / 13f
                     val path = ANGEL_FLIGHT_PATHS[angelRunIdx % ANGEL_FLIGHT_PATHS.size]
                     val pos = evalFlightPath(path, p, sec)
-                    drawAngel(pos.x, pos.y, path.dir, sec, palette, inkAlpha)
+                    drawAngel(geo, pos.x, pos.y, path.dir, sec, palette, inkAlpha)
 
                     // Deterministic trailing golden star sprinkles emitted from the wand path
                     for (k in 1..14) {
@@ -246,6 +396,7 @@ fun ChristmasWallpaperLayer(
                                 color = warmGold,
                                 alpha = life * 0.78f * inkAlpha,
                                 rotationDeg = sec * 90f + k * 37f,
+                                scratchPath = geo.scratchStarPath,
                             )
                         }
                     }
@@ -253,11 +404,14 @@ fun ChristmasWallpaperLayer(
             }
 
             // 6. Gently falling halftone snowflakes
-            val snowColors = listOf(winterSlate, warmGold, pineGreen)
             for (f in flakes) {
                 val y = ((f.y0 + sec * f.speed) % 1120f) - 20f
                 val x = f.x0 + sin((sec * f.swayFreq + f.phase).toDouble()).toFloat() * f.swayAmp
-                val col = snowColors[f.colorIdx]
+                val col = when (f.colorIdx) {
+                    0 -> winterSlate
+                    1 -> warmGold
+                    else -> pineGreen
+                }
                 if (f.isStar) {
                     drawSnowflakeStar(Offset(x, y), f.r * 1.65f, col, 0.35f * inkAlpha)
                 } else {
@@ -284,73 +438,53 @@ private fun evalFlightPath(path: FlightPath, p: Float, sec: Float): Offset {
 }
 
 private fun DrawScope.drawFairyLights(
+    geo: ChristmasStaticGeometry,
     sec: Float,
     isStill: Boolean,
     palette: HalftoneColors,
     inkAlpha: Float,
 ) {
-    val swags = 6
-    val w = 1920f / swags
-    val bulbColors = listOf(palette.c3, palette.c1, palette.c2, palette.c3)
     val wireColor = palette.ink.copy(alpha = 0.22f * inkAlpha)
+    drawPath(geo.fairyWirePath, color = wireColor, style = Stroke(width = 1.6f))
 
-    for (s in 0 until swags) {
-        val x0 = s * w
-        val x1 = (s + 1) * w
-        val xm = x0 + w * 0.5f
-        val wire = Path().apply {
-            moveTo(x0, 2f)
-            quadraticTo(xm, 24f, x1, 2f)
+    val bulbs = geo.fairyBulbs
+    for (idx in bulbs.indices) {
+        val pos = bulbs[idx]
+        val twinkle = if (isStill) 0.72f else (0.45f + 0.45f * sin((sec * 2.1f + (idx + 1) * 1.3f).toDouble()).toFloat())
+        val col = when (idx and 3) {
+            0 -> palette.c3
+            1 -> palette.c1
+            2 -> palette.c2
+            else -> palette.c3
         }
-        drawPath(wire, color = wireColor, style = Stroke(width = 1.6f))
-
-        for (b in 1..5) {
-            val u = b / 6f
-            val inv = 1f - u
-            val bx = inv * inv * x0 + 2f * inv * u * xm + u * u * x1
-            val by = inv * inv * 2f + 2f * inv * u * 24f + u * u * 2f
-            val idx = s * 5 + b
-            val twinkle = if (isStill) 0.72f else (0.45f + 0.45f * sin((sec * 2.1f + idx * 1.3f).toDouble()).toFloat())
-            val col = bulbColors[idx % bulbColors.size]
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(col.copy(alpha = 0.34f * twinkle * inkAlpha), Color.Transparent),
-                    center = Offset(bx, by + 4f),
-                    radius = 14f,
-                ),
-                radius = 14f,
-                center = Offset(bx, by + 4f),
-            )
-            drawOval(
-                color = col.copy(alpha = (0.45f + 0.35f * twinkle) * inkAlpha),
-                topLeft = Offset(bx - 3.2f, by - 0.6f),
-                size = Size(6.4f, 9.2f),
-            )
-        }
+        val glowCenter = Offset(pos.x, pos.y + 4f)
+        drawCircle(
+            color = col.copy(alpha = 0.12f * twinkle * inkAlpha),
+            radius = 13f,
+            center = glowCenter,
+        )
+        drawCircle(
+            color = col.copy(alpha = 0.22f * twinkle * inkAlpha),
+            radius = 7.5f,
+            center = glowCenter,
+        )
+        drawOval(
+            color = col.copy(alpha = (0.45f + 0.35f * twinkle) * inkAlpha),
+            topLeft = Offset(pos.x - 3.2f, pos.y - 0.6f),
+            size = Size(6.4f, 9.2f),
+        )
     }
 }
 
 private fun DrawScope.drawWinterHorizon(
+    geo: ChristmasStaticGeometry,
     sec: Float,
     isStill: Boolean,
     palette: HalftoneColors,
     inkAlpha: Float,
 ) {
-    val hill1 = Path().apply {
-        moveTo(920f, 1080f)
-        quadraticTo(1360f, 825f, 1920f, 910f)
-        lineTo(1920f, 1080f)
-        close()
-    }
-    drawPath(hill1, color = palette.c4.copy(alpha = 0.09f * inkAlpha))
-
-    val hill2 = Path().apply {
-        moveTo(1180f, 1080f)
-        quadraticTo(1560f, 880f, 1920f, 960f)
-        lineTo(1920f, 1080f)
-        close()
-    }
-    drawPath(hill2, color = palette.c2.copy(alpha = 0.08f * inkAlpha))
+    drawPath(geo.hill1Path, color = palette.c4.copy(alpha = 0.09f * inkAlpha))
+    drawPath(geo.hill2Path, color = palette.c2.copy(alpha = 0.08f * inkAlpha))
 
     // Cozy cottage with warm glowing windows & rising chimney smoke
     val cx = 1468f
@@ -376,21 +510,15 @@ private fun DrawScope.drawWinterHorizon(
         topLeft = Offset(cx, cBaseY - 46f),
         size = Size(92f, 46f),
     )
-    val roof = Path().apply {
-        moveTo(cx - 10f, cBaseY - 44f)
-        lineTo(cx + 46f, cBaseY - 84f)
-        lineTo(cx + 102f, cBaseY - 44f)
-        close()
-    }
-    drawPath(roof, color = bodyCol.copy(alpha = 0.22f * inkAlpha))
+    drawPath(geo.cottageRoofPath, color = bodyCol.copy(alpha = 0.22f * inkAlpha))
     drawRect(color = palette.c3.copy(alpha = 0.52f * inkAlpha), topLeft = Offset(cx + 16f, cBaseY - 32f), size = Size(16f, 16f))
     drawRect(color = palette.c3.copy(alpha = 0.52f * inkAlpha), topLeft = Offset(cx + 56f, cBaseY - 32f), size = Size(16f, 16f))
 
-    // Layered winter pine trees
-    drawPineTree(1785f, 968f, 192f, 94f, palette.c2, 0.24f * inkAlpha)
-    drawPineTree(1692f, 986f, 148f, 76f, palette.c2, 0.19f * inkAlpha)
-    drawPineTree(1860f, 996f, 122f, 64f, palette.c4, 0.16f * inkAlpha)
-    drawPineTree(1590f, 1006f, 108f, 58f, palette.c2, 0.15f * inkAlpha)
+    // Layered winter pine trees (cached paths)
+    drawCachedPineTree(geo.pine1Path, 1785f, 968f, 192f, 94f, palette.c2, 0.24f * inkAlpha)
+    drawCachedPineTree(geo.pine2Path, 1692f, 986f, 148f, 76f, palette.c2, 0.19f * inkAlpha)
+    drawCachedPineTree(geo.pine3Path, 1860f, 996f, 122f, 64f, palette.c4, 0.16f * inkAlpha)
+    drawCachedPineTree(geo.pine4Path, 1590f, 1006f, 108f, 58f, palette.c2, 0.15f * inkAlpha)
 
     // Snowman with holly red scarf & top hat
     val smX = 1624f
@@ -410,20 +538,17 @@ private fun DrawScope.drawWinterHorizon(
     drawGiftBox(1758f, 958f, 40f, 32f, palette.c2, palette.c3, 0.28f * inkAlpha)
 }
 
-private fun DrawScope.drawPineTree(cx: Float, baseY: Float, h: Float, w: Float, color: Color, alpha: Float) {
+private fun DrawScope.drawCachedPineTree(
+    path: Path,
+    cx: Float,
+    baseY: Float,
+    h: Float,
+    w: Float,
+    color: Color,
+    alpha: Float,
+) {
     val c = color.copy(alpha = alpha)
-    for (tier in 0 until 3) {
-        val ty = baseY - h * (0.35f + tier * 0.28f)
-        val tw = w * (1f - tier * 0.22f)
-        val th = h * 0.42f
-        val tri = Path().apply {
-            moveTo(cx, ty - th)
-            lineTo(cx - tw * 0.5f, ty)
-            lineTo(cx + tw * 0.5f, ty)
-            close()
-        }
-        drawPath(tri, color = c)
-    }
+    drawPath(path, color = c)
     drawRect(color = c, topLeft = Offset(cx - w * 0.07f, baseY - h * 0.14f), size = Size(w * 0.14f, h * 0.14f))
 }
 
@@ -451,6 +576,7 @@ private fun DrawScope.drawGiftBox(x: Float, y: Float, w: Float, h: Float, boxCol
 }
 
 private fun DrawScope.drawSantaSleigh(
+    geo: ChristmasStaticGeometry,
     x: Float,
     y: Float,
     dir: Float,
@@ -475,85 +601,47 @@ private fun DrawScope.drawSantaSleigh(
                     color = gold,
                     alpha = (0.52f - i * 0.04f).coerceAtLeast(0f) * inkAlpha,
                     rotationDeg = (sec + i) * 57f,
+                    scratchPath = geo.scratchStarPath,
                 )
             }
 
-            // Golden sleigh runner
-            val runner = Path().apply {
-                moveTo(-36f, 17f)
-                quadraticTo(0f, 23f, 34f, 17f)
-                quadraticTo(44f, 15f, 46f, 4f)
-            }
-            drawPath(runner, color = gold.copy(alpha = 0.52f * inkAlpha), style = Stroke(width = 3.2f, cap = StrokeCap.Round))
-
-            // Holly-red sleigh body
-            val body = Path().apply {
-                moveTo(-32f, 13f)
-                lineTo(-36f, -9f)
-                quadraticTo(-18f, -6f, -8f, 2f)
-                lineTo(22f, 2f)
-                quadraticTo(30f, -5f, 32f, 13f)
-                close()
-            }
-            drawPath(body, color = sleighRed.copy(alpha = 0.46f * inkAlpha))
+            // Golden sleigh runner & holly-red sleigh body
+            drawPath(geo.santaRunnerPath, color = gold.copy(alpha = 0.52f * inkAlpha), style = Stroke(width = 3.2f, cap = StrokeCap.Round))
+            drawPath(geo.santaBodyPath, color = sleighRed.copy(alpha = 0.46f * inkAlpha))
 
             // Toy sack + red-suited Santa + beard + red hat with white trim
             drawCircle(color = palette.c5.copy(alpha = 0.40f * inkAlpha), radius = 11f, center = Offset(-19f, -7f))
             drawOval(color = sleighRed.copy(alpha = 0.64f * inkAlpha), topLeft = Offset(-8f, -17f), size = Size(20f, 22f))
             drawCircle(color = white.copy(alpha = 0.74f * inkAlpha), radius = 6.2f, center = Offset(6f, -13f))
             drawCircle(color = Color(0xFFF2D3B5).copy(alpha = 0.66f * inkAlpha), radius = 5.2f, center = Offset(4f, -17f))
-            val hat = Path().apply {
-                moveTo(-2f, -20f)
-                quadraticTo(3f, -34f, -10f, -28f)
-                lineTo(10f, -20f)
-                close()
-            }
-            drawPath(hat, color = sleighRed.copy(alpha = 0.72f * inkAlpha))
+            drawPath(geo.santaHatPath, color = sleighRed.copy(alpha = 0.72f * inkAlpha))
             drawRect(color = white.copy(alpha = 0.82f * inkAlpha), topLeft = Offset(-3f, -22f), size = Size(14f, 3.2f))
             drawCircle(color = white.copy(alpha = 0.82f * inkAlpha), radius = 2.8f, center = Offset(-10f, -28f))
 
             // Reins to 3 reindeer
-            val reins = Path().apply {
-                moveTo(11f, -9f)
-                quadraticTo(60f, 2f, 168f, -8f)
-            }
-            drawPath(reins, color = gold.copy(alpha = 0.36f * inkAlpha), style = Stroke(width = 1.5f))
+            drawPath(geo.santaReinsPath, color = gold.copy(alpha = 0.36f * inkAlpha), style = Stroke(width = 1.5f))
 
             for (r in 0 until 3) {
                 val rx = 68f + r * 46f
                 val ry = -6f - r * 3f
                 val bob = sin((sec * 5.4f + r * 1.4f).toDouble()).toFloat() * 3.8f
-                drawReindeer(rx, ry + bob, bob, darkTrim.copy(alpha = 0.38f * inkAlpha))
+                drawReindeer(geo.reindeerNeckPath, rx, ry + bob, bob, darkTrim.copy(alpha = 0.38f * inkAlpha))
             }
 
             // Rudolph's warm glowing red nose
             val rBob = sin((sec * 5.4f + 2.8f).toDouble()).toFloat() * 3.8f
             val noseCenter = Offset(183f, -22f + rBob)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(sleighRed.copy(alpha = 0.78f * inkAlpha), Color.Transparent),
-                    center = noseCenter,
-                    radius = 10f,
-                ),
-                radius = 10f,
-                center = noseCenter,
-            )
+            drawCircle(color = sleighRed.copy(alpha = 0.22f * inkAlpha), radius = 10f, center = noseCenter)
+            drawCircle(color = sleighRed.copy(alpha = 0.44f * inkAlpha), radius = 5.8f, center = noseCenter)
             drawCircle(color = sleighRed.copy(alpha = 0.85f * inkAlpha), radius = 2.8f, center = noseCenter)
         }
     }
 }
 
-private fun DrawScope.drawReindeer(x: Float, y: Float, bob: Float, color: Color) {
+private fun DrawScope.drawReindeer(neckPath: Path, x: Float, y: Float, bob: Float, color: Color) {
     translate(left = x, top = y) {
         drawOval(color = color, topLeft = Offset(-13.5f, -6.5f), size = Size(27f, 13f))
-        val neck = Path().apply {
-            moveTo(9f, -3f)
-            lineTo(17f, -14f)
-            lineTo(24f, -12f)
-            lineTo(14f, 1f)
-            close()
-        }
-        drawPath(neck, color = color)
+        drawPath(neckPath, color = color)
         drawLine(color, Offset(17f, -14f), Offset(15f, -23f), strokeWidth = 1.6f, cap = StrokeCap.Round)
         drawLine(color, Offset(16f, -18f), Offset(20f, -21f), strokeWidth = 1.6f, cap = StrokeCap.Round)
         drawLine(color, Offset(16f, -19f), Offset(12f, -21f), strokeWidth = 1.6f, cap = StrokeCap.Round)
@@ -566,6 +654,7 @@ private fun DrawScope.drawReindeer(x: Float, y: Float, bob: Float, color: Color)
 }
 
 private fun DrawScope.drawAngel(
+    geo: ChristmasStaticGeometry,
     x: Float,
     y: Float,
     dir: Float,
@@ -580,46 +669,23 @@ private fun DrawScope.drawAngel(
 
     translate(left = x, top = y) {
         scale(scaleX = if (dir < 0f) -1f else 1f, scaleY = 1f, pivot = Offset.Zero) {
-            // Soft golden aura
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(gold.copy(alpha = 0.22f * inkAlpha), Color.Transparent),
-                    center = Offset(4f, -6f),
-                    radius = 62f,
-                ),
-                radius = 62f,
-                center = Offset(4f, -6f),
-            )
+            // Soft golden aura (layered circles, zero Brush allocation)
+            val auraCenter = Offset(4f, -6f)
+            drawCircle(color = gold.copy(alpha = 0.08f * inkAlpha), radius = 58f, center = auraCenter)
+            drawCircle(color = gold.copy(alpha = 0.13f * inkAlpha), radius = 34f, center = auraCenter)
 
             // Back wing
             rotate(degrees = -20f + wingFlapDeg, pivot = Offset(-6f, -10f)) {
-                val backWing = Path().apply {
-                    moveTo(-6f, -10f)
-                    cubicTo(-24f, -32f, -46f, -24f, -40f, -6f)
-                    cubicTo(-30f, 0f, -16f, -2f, -6f, -6f)
-                    close()
-                }
-                drawPath(backWing, color = robe.copy(alpha = 0.58f * inkAlpha))
-                drawPath(backWing, color = gold.copy(alpha = 0.55f * inkAlpha), style = Stroke(1.6f))
+                drawPath(geo.angelBackWingPath, color = robe.copy(alpha = 0.58f * inkAlpha))
+                drawPath(geo.angelBackWingPath, color = gold.copy(alpha = 0.55f * inkAlpha), style = Stroke(1.6f))
             }
 
             // Flowing graceful gown
-            val gown = Path().apply {
-                moveTo(2f, -10f)
-                cubicTo(-10f, 0f, -26f, 12f, -38f, 16f)
-                quadraticTo(-14f, 24f, 8f, 12f)
-                quadraticTo(14f, 2f, 8f, -10f)
-                close()
-            }
-            drawPath(gown, color = robe.copy(alpha = 0.68f * inkAlpha))
-            drawPath(gown, color = robeStroke.copy(alpha = 0.45f * inkAlpha), style = Stroke(1.6f))
+            drawPath(geo.angelGownPath, color = robe.copy(alpha = 0.68f * inkAlpha))
+            drawPath(geo.angelGownPath, color = robeStroke.copy(alpha = 0.45f * inkAlpha), style = Stroke(1.6f))
 
             // Golden sash + head + curls + glowing halo
-            val sash = Path().apply {
-                moveTo(-4f, 0f)
-                quadraticTo(4f, 3f, 10f, 0f)
-            }
-            drawPath(sash, color = gold.copy(alpha = 0.62f * inkAlpha), style = Stroke(2.4f, cap = StrokeCap.Round))
+            drawPath(geo.angelSashPath, color = gold.copy(alpha = 0.62f * inkAlpha), style = Stroke(2.4f, cap = StrokeCap.Round))
             drawCircle(color = Color(0xFFF3D7BC).copy(alpha = 0.72f * inkAlpha), radius = 7f, center = Offset(6f, -18f))
             drawCircle(color = gold.copy(alpha = 0.55f * inkAlpha), radius = 5.5f, center = Offset(2f, -20f))
             drawOval(
@@ -631,14 +697,8 @@ private fun DrawScope.drawAngel(
 
             // Front wing
             rotate(degrees = -9f - wingFlapDeg, pivot = Offset(-3f, -6f)) {
-                val frontWing = Path().apply {
-                    moveTo(-3f, -6f)
-                    cubicTo(-23f, -24f, -45f, -14f, -35f, 4f)
-                    cubicTo(-23f, 8f, -11f, 4f, -3f, -1f)
-                    close()
-                }
-                drawPath(frontWing, color = robe.copy(alpha = 0.70f * inkAlpha))
-                drawPath(frontWing, color = gold.copy(alpha = 0.65f * inkAlpha), style = Stroke(1.6f))
+                drawPath(geo.angelFrontWingPath, color = robe.copy(alpha = 0.70f * inkAlpha))
+                drawPath(geo.angelFrontWingPath, color = gold.copy(alpha = 0.65f * inkAlpha), style = Stroke(1.6f))
             }
 
             // Golden magic wand + glowing star tip
@@ -650,16 +710,9 @@ private fun DrawScope.drawAngel(
                 cap = StrokeCap.Round,
             )
             val tip = Offset(38f, -19f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(gold.copy(alpha = 0.78f * inkAlpha), Color.Transparent),
-                    center = tip,
-                    radius = 18f,
-                ),
-                radius = 18f,
-                center = tip,
-            )
-            drawFivePointStar(tip, 8.5f, gold, 0.92f * inkAlpha)
+            drawCircle(color = gold.copy(alpha = 0.22f * inkAlpha), radius = 17f, center = tip)
+            drawCircle(color = gold.copy(alpha = 0.42f * inkAlpha), radius = 10f, center = tip)
+            drawFivePointStar(tip, 8.5f, gold, 0.92f * inkAlpha, geo.scratchStarPath)
         }
     }
     return Offset(x + if (dir < 0f) -38f else 38f, y - 19f)
@@ -671,48 +724,48 @@ internal fun DrawScope.drawFourPointStar(
     color: Color,
     alpha: Float,
     rotationDeg: Float = 0f,
+    scratchPath: Path? = null,
 ) {
     if (alpha <= 0.01f || radius <= 0.4f) return
-    rotate(degrees = rotationDeg, pivot = center) {
-        val path = Path()
-        for (i in 0 until 8) {
-            val rad = if (i % 2 == 0) radius else radius * 0.34f
-            val a = i * (PI / 4.0)
-            val px = center.x + (cos(a) * rad).toFloat()
-            val py = center.y + (sin(a) * rad).toFloat()
-            if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
-        }
-        path.close()
-        drawPath(path, color = color.copy(alpha = alpha.coerceIn(0f, 1f)))
-    }
-}
-
-private fun DrawScope.drawFivePointStar(center: Offset, radius: Float, color: Color, alpha: Float) {
-    if (alpha <= 0.01f) return
-    val path = Path()
-    for (i in 0 until 10) {
-        val rad = if (i % 2 == 0) radius else radius * 0.44f
-        val a = -PI / 2.0 + i * (PI / 5.0)
-        val px = center.x + (cos(a) * rad).toFloat()
-        val py = center.y + (sin(a) * rad).toFloat()
+    val path = scratchPath?.apply { reset() } ?: Path()
+    val radRot = (rotationDeg * (PI / 180.0))
+    val cosR = cos(radRot).toFloat()
+    val sinR = sin(radRot).toFloat()
+    for (i in 0 until 8) {
+        val ux = FOUR_POINT_UNIT_X[i] * radius
+        val uy = FOUR_POINT_UNIT_Y[i] * radius
+        val px = center.x + ux * cosR - uy * sinR
+        val py = center.y + ux * sinR + uy * cosR
         if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
     }
     path.close()
     drawPath(path, color = color.copy(alpha = alpha.coerceIn(0f, 1f)))
 }
 
+private fun DrawScope.drawFivePointStar(
+    center: Offset,
+    radius: Float,
+    color: Color,
+    alpha: Float,
+    scratchPath: Path,
+) {
+    if (alpha <= 0.01f) return
+    scratchPath.reset()
+    for (i in 0 until 10) {
+        val px = center.x + FIVE_POINT_UNIT_X[i] * radius
+        val py = center.y + FIVE_POINT_UNIT_Y[i] * radius
+        if (i == 0) scratchPath.moveTo(px, py) else scratchPath.lineTo(px, py)
+    }
+    scratchPath.close()
+    drawPath(scratchPath, color = color.copy(alpha = alpha.coerceIn(0f, 1f)))
+}
+
 private fun DrawScope.drawSnowflakeStar(center: Offset, radius: Float, color: Color, alpha: Float) {
     val stroke = maxOf(1.2f, radius * 0.24f)
     val c = color.copy(alpha = alpha.coerceIn(0f, 1f))
-    for (k in 0 until 3) {
-        rotate(degrees = k * 60f, pivot = center) {
-            drawLine(
-                color = c,
-                start = Offset(center.x - radius, center.y),
-                end = Offset(center.x + radius, center.y),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
-    }
+    val dx = radius * COS_60
+    val dy = radius * SIN_60
+    drawLine(c, Offset(center.x - radius, center.y), Offset(center.x + radius, center.y), strokeWidth = stroke, cap = StrokeCap.Round)
+    drawLine(c, Offset(center.x - dx, center.y - dy), Offset(center.x + dx, center.y + dy), strokeWidth = stroke, cap = StrokeCap.Round)
+    drawLine(c, Offset(center.x - dx, center.y + dy), Offset(center.x + dx, center.y - dy), strokeWidth = stroke, cap = StrokeCap.Round)
 }

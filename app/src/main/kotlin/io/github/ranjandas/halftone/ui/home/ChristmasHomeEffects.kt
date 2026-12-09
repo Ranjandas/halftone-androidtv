@@ -35,6 +35,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 internal data class ElfLedge(
     val id: String,
@@ -305,17 +306,13 @@ internal fun ChristmasHomeEffectsOverlay(
         }
         val startNanos = withFrameNanos { it }
         var lastNanos = startNanos
-        val minFrameDeltaNs = 32_000_000L // ~30fps calm foreground overlay
         while (true) {
-            withFrameNanos { frameNanos ->
-                val deltaNs = frameNanos - lastNanos
-                if (deltaNs >= minFrameDeltaNs) {
-                    val dt = (deltaNs / 1_000_000_000.0).toFloat().coerceAtMost(0.06f)
-                    lastNanos = frameNanos
-                    elapsedSec = ((frameNanos - startNanos) / 1_000_000_000.0).toFloat()
-                    engine.step(dt, ledgesProvider(), isStill = false, goldColor = palette.c3)
-                }
-            }
+            val nowNanos = System.nanoTime()
+            val dt = ((nowNanos - lastNanos) / 1_000_000_000.0).toFloat().coerceIn(0.001f, 0.06f)
+            lastNanos = nowNanos
+            elapsedSec = ((nowNanos - startNanos) / 1_000_000_000.0).toFloat()
+            engine.step(dt, ledgesProvider(), isStill = false, goldColor = palette.c3)
+            delay(33L)
         }
     }
 
