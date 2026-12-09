@@ -1,152 +1,209 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-theme="christmas">
 <head>
-<title>Halftone for Android TV · User guide</title>
-<meta name="description" content="Complete user guide for Halftone for Android TV: controls, themes, weather, OLED care, profiles and backup.">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,500&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>User Guide — Halftone for Android TV</title>
+  <meta name="description" content="Complete user guide for Halftone on Android TV and Google TV: remote controls, themes, E-Ink &amp; Christmas modes, apps, weather, profiles, OLED care, screensaver, and backups.">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="site.css">
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <a class="brand" href="./"><img src="icon.png" alt="">Halftone</a>
-  <nav aria-label="Site">
-    <a href="./">Home</a>
-    <a href="install.html">Install</a>
-    <a href="guide.html" aria-current="page">User guide</a>
-    <a href="preview/">Preview</a>
-    <a href="https://github.com/Ranjandas/halftone-androidtv">GitHub</a>
-  </nav>
-</div></header>
-<main class="band"><div class="wrap">
-<h1>User guide</h1>
-<p class="lead">Everything Halftone for Android TV does, and how to use it with your TV remote.</p>
-<div class="doc" style="margin-top:32px">
-<aside><nav class="toc" aria-label="On this page">
-  <a href="#home">The home screen</a>
-  <a href="#remote">Using the remote</a>
-  <a href="#settings">Settings</a>
-  <a href="#themes">Themes and patterns</a>
-  <a href="#ambient">Ambient &amp; screensaver</a>
-  <a href="#profiles">Profiles &amp; Kids PIN</a>
-  <a href="#apps">Arranging apps</a>
-  <a href="#winddown">Wind-down</a>
-  <a href="#backup">Back up and restore</a>
-  <a href="#data">About &amp; your data</a>
-</nav></aside>
-<article>
-<section id="home">
-  <h2>The home screen</h2>
-  <p>From top to bottom, Halftone lays out your screen like a quiet sheet of printed paper:</p>
-  <table class="stack"><thead><tr><th>Block</th><th>What it shows</th></tr></thead><tbody>
-    <tr><td>Morning edition</td><td>A newspaper header with today's edition number, a curated word of the day (cycling through ~160 words and short glosses), today's sunset at your weather location, and optionally your next upcoming event today. Add a calendar under <strong>Settings › Calendar line</strong> using a private iCal (<code>.ics</code> / <code>webcal://</code>) link.</td></tr>
-    <tr><td>Clock and date</td><td>A crisp Literata clock alongside a time-of-day greeting (<em>Good morning</em>, <em>Good afternoon</em>, <em>Good evening</em>, <em>Good night</em>) and the full date.</td></tr>
-    <tr><td>Session timer</td><td>Shows how long you have been watching in the current session, gently reminding you once the configured break threshold passes.</td></tr>
-    <tr><td>Profile pill</td><td>Shows the active profile's avatar and name; press <span class="key">OK</span> to switch profiles.</td></tr>
-    <tr><td>Weather</td><td>Current conditions, feels-like, wind, humidity and a 5-day forecast from Open-Meteo with automatic keyless fallback to MET Norway if Open-Meteo is unreachable. Caches the last forecast offline and refreshes every 30 minutes and when Wi-Fi reconnects.</td></tr>
-    <tr><td>Recent or Pinned row</td><td>Halftone poster cards across the top row showing either your recently opened apps (with relative timestamps) or apps you pinned explicitly under <strong>Settings › Pinned apps</strong>.</td></tr>
-    <tr><td>Apps row</td><td>Your arranged TV apps printed in dark halftone, followed by the <strong>Settings</strong> tile.</td></tr>
-    <tr><td>Inputs row</td><td>Connected HDMI and tuner inputs queried natively from Android TV's <code>TvInputManager</code>. When a streaming stick or box has zero passthrough inputs (such as Chromecast or Google TV Streamer), Halftone hides the Inputs section automatically so there is zero empty clutter.</td></tr>
-  </tbody></table>
-  <p>Every block can be switched on or off independently per profile under <strong>Settings › Show on home screen</strong>.</p>
-</section>
+  <canvas id="halftone-bg" aria-hidden="true"></canvas>
+  <canvas id="halftone-elves" aria-hidden="true"></canvas>
 
-<section id="remote">
-  <h2>Using the remote</h2>
-  <table><thead><tr><th>TV remote</th><th>Keyboard</th><th>What it does</th></tr></thead><tbody>
-    <tr><td>D-pad arrows</td><td><span class="key">←</span> <span class="key">→</span> <span class="key">↑</span> <span class="key">↓</span></td><td>Move focus across cards and tiles</td></tr>
-    <tr><td>OK / Select</td><td><span class="key">Enter</span></td><td>Open the highlighted app, profile or setting</td></tr>
-    <tr><td>Hold OK on an app</td><td>Hold <span class="key">Enter</span></td><td>Lift the app tile to move it Left/Right or press Down to hide it</td></tr>
-    <tr><td>Menu / Settings key</td><td><span class="key">S</span></td><td>Open or close Settings quickly (ignored while typing into an overlay)</td></tr>
-    <tr><td>Back</td><td><span class="key">Esc</span></td><td>Close overlays, drop a moving tile, or optionally start Ambient mode on Home when <strong>Back on Home › Ambient</strong> is enabled</td></tr>
-  </tbody></table>
-  <p class="soft">Android TV remotes don't carry Samsung Tizen's Red/Green/Yellow/Blue shortcut buttons, so Halftone replaces them with clean TV hints (<em>Arrows move · OK selects · Hold OK arranges · Back closes</em>) and direct Menu/Back shortcuts.</p>
-</section>
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="index.html">
+          <img src="icon.png" alt="Halftone">
+          <span class="brand-name">Halftone</span>
+          <span class="brand-sub">Android TV</span>
+        </a>
 
-<section id="settings">
-  <h2>Settings</h2>
-  <p>Open <strong>Settings</strong> from the last tile in the Apps row or by pressing the remote's Menu/Settings button. All preferences belong to the active profile (except Weather location, Calendar line and Profile/PIN list, which are TV-wide) and save immediately.</p>
-  <ul>
-    <li><strong>Theme</strong> &amp; <strong>Follows the day</strong>: pick one of six static themes or automatic daylight shifts calibrated to sunrise and sunset at your town.</li>
-    <li><strong>Wallpaper pattern</strong>, <strong>Pattern size</strong> (Fine, Regular, Bold) &amp; <strong>Wallpaper motion</strong> (Still, Flowing, or E-ink steps with a subtle page flash every minute).</li>
-    <li><strong>Show on home screen</strong>: toggle Morning edition, Greeting, Clock, Date, Session timer, Weather, 5-day forecast, Apps, Inputs, or Remote hints.</li>
-    <li><strong>Clock</strong> (12-hour / 24-hour), <strong>Temperature</strong> (°C / °F), and <strong>App icons</strong> (Printed halftone, Letters, or Original app colour icons).</li>
-    <li><strong>Back on Home</strong>: choose whether pressing Back on the home screen stays put (standard Android TV Home behavior) or enters Ambient mode.</li>
-    <li><strong>Weather location</strong> &amp; <strong>Calendar line</strong>: search towns by name, auto-detect from internet address, or paste a private iCal link.</li>
-    <li><strong>First row</strong>, <strong>Add an app</strong>, <strong>Pinned apps</strong> &amp; <strong>Hidden apps</strong>: full control over which installed TV and sideloaded apps appear.</li>
-    <li><strong>OLED Care</strong>: Pixel shift, Ambient mode timeout, Gentle wind-down, Quiet hours and Break reminder, plus a shortcut to <strong>Android TV screensaver</strong> and <strong>Start now</strong>.</li>
-    <li><strong>Try it out</strong>: preview Dawn, Day, Golden hour, Night or a long session live without saving changes.</li>
-    <li><strong>Reset this profile</strong> restores the current profile to its defaults.</li>
-  </ul>
-</section>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="index.html">Home</a>
+          <a href="guide.html" aria-current="page">User Guide</a>
+          <a href="install.html">Install</a>
+          <a href="https://github.com/Ranjandas/halftone-androidtv">GitHub</a>
+        </nav>
 
-<section id="themes">
-  <h2>Themes and patterns</h2>
-  <p>Seven themes: <strong>Follows the day</strong>, <strong>Newsprint</strong>, <strong>Sea glass</strong>, <strong>Riso</strong>, <strong>Kraft</strong>, <strong>Moss</strong> and <strong>Night paper</strong>. In <em>Follows the day</em>, paper and inks transition at 45 minutes before sunrise (Dawn), 2 hours after sunrise (Day), 90 minutes before sunset (Golden hour), and 30 minutes after sunset (Night), accompanied by an optional e-ink refresh flash.</p>
-  <p>Eight patterns rendered natively by Halftone's GPU wallpaper engine (AGSL <code>RuntimeShader</code> on Android 13+ or hardware <code>BitmapShader</code> on Android 8–12): <strong>Halftone</strong> (dots), <strong>Engraved</strong> (lines), <strong>Crosshatch</strong>, <strong>Dither</strong>, <strong>Stipple</strong>, <strong>Ripples</strong>, <strong>Smooth</strong> and <strong>Weather</strong>. In <em>Weather</em> mode, conditions drive both geometry and falling motion (dots for sun, crosshatch for partial cloud, stipple for fog/overcast, slanted rain, brisk storm lines, drifting dither for snow, or soft night rings) with a 900 ms ink crossfade whenever the weather turns.</p>
-</section>
+        <div class="theme-controls" aria-label="Site appearance">
+          <div class="pill-group" role="group" aria-label="Theme">
+            <button class="pill-btn" type="button" data-set-theme="christmas" aria-pressed="true">
+              <span class="swatch-dot" style="background:#b84038"></span>Christmas
+            </button>
+            <button class="pill-btn" type="button" data-set-theme="morning" aria-pressed="false">
+              <span class="swatch-dot" style="background:#c8604e"></span>Morning
+            </button>
+            <button class="pill-btn" type="button" data-set-theme="eink" aria-pressed="false">
+              <span class="swatch-dot" style="background:#595959"></span>E-Ink
+            </button>
+            <button class="pill-btn" type="button" data-set-theme="night" aria-pressed="false">
+              <span class="swatch-dot" style="background:#16181c"></span>Night
+            </button>
+          </div>
+          <div class="pill-group" role="group" aria-label="Motion">
+            <button class="pill-btn" type="button" data-set-motion="flowing" aria-pressed="true">Flowing</button>
+            <button class="pill-btn" type="button" data-set-motion="still" aria-pressed="false">Still</button>
+          </div>
+        </div>
+      </div>
+    </header>
 
-<section id="ambient">
-  <h2>Ambient mode &amp; Android TV screensaver</h2>
-  <p><strong>Ambient mode</strong> dims the home screen to a serene wallpaper with a large clock, date and current weather that nudges gently every minute. Set an idle timer under <strong>Ambient mode after</strong>, trigger it immediately via <strong>Try it out › Start now</strong>, or enable <strong>Back on Home › Ambient</strong>. Press any directional, select or Back button to return (volume keys stay transparent).</p>
-  <p>Outside ambient mode, <strong>Pixel shift (OLED care)</strong> subtly translates the entire interface by a few pixels along a 16-step orbit every 3 minutes.</p>
-  <p>Halftone also includes a native <strong>Android TV screensaver</strong> (<code>HalftoneDreamService</code>) selectable in system settings via <strong>Settings › Screensaver › Android TV screensaver</strong>.</p>
-</section>
+    <main class="container">
+      <div class="guide-layout">
+        <aside class="toc" aria-label="Guide chapters">
+          <div class="toc-title">User Guide</div>
+          <ol>
+            <li><a href="#remote">1. Remote Controls</a></li>
+            <li><a href="#themes">2. Themes, E-Ink &amp; Christmas</a></li>
+            <li><a href="#wallpaper">3. Wallpaper &amp; Grain</a></li>
+            <li><a href="#apps">4. Apps, Recent &amp; Inputs</a></li>
+            <li><a href="#weather">5. Weather &amp; Calendar</a></li>
+            <li><a href="#profiles">6. Profiles &amp; Kids PIN</a></li>
+            <li><a href="#oled">7. OLED Care &amp; Screensaver</a></li>
+            <li><a href="#backup">8. Backup &amp; Restore</a></li>
+            <li><a href="#about">9. About &amp; Privacy</a></li>
+          </ol>
+        </aside>
 
-<section id="profiles">
-  <h2>Profiles &amp; Kids PIN</h2>
-  <p>Halftone starts with three profiles: <strong>You</strong>, <strong>Guest</strong> and <strong>Kids</strong>. Kids profiles default to the Riso theme and Ripples pattern, and hide adult/browser clutter out of the box.</p>
-  <p>Open <strong>Settings › Profiles</strong> to rename profiles, cycle picture icons and ink accent colours, toggle Kids status, add up to 6 profiles, enable <strong>Ask who's watching at start</strong>, or configure a 4-digit <strong>Kids PIN</strong> using the on-screen D-pad PIN keypad. When set, switching out of a Kids profile or opening Settings inside one asks for the PIN.</p>
-</section>
+        <div class="guide-content">
+          <div class="card" data-elf-ledge data-snow-trim>
+            <div class="section-kicker">Manual</div>
+            <h1>Halftone User Guide</h1>
+            <p class="lead">Everything you need to make Halftone feel at home on your Android TV or Google TV — from remote shortcuts and seasonal themes to family profiles, OLED care, and local backups.</p>
+          </div>
 
-<section id="apps">
-  <h2>Arranging apps</h2>
-  <ol>
-    <li>Highlight any app tile on the Apps row and <strong>hold OK</strong> for ~0.5 seconds until it lifts with a dashed ink outline.</li>
-    <li>Press <strong>Left</strong> or <strong>Right</strong> to slide the tile into place.</li>
-    <li>Press <strong>OK</strong> to drop it, or <strong>Down</strong> to hide it.</li>
-  </ol>
-  <p>Restore hidden apps anytime via <strong>Settings › Hidden apps</strong>, and add any other installed Android TV or sideloaded app via <strong>Settings › Add an app</strong>.</p>
-</section>
+          <section id="remote" class="card guide-section">
+            <h2>1. Remote Controls</h2>
+            <p>Halftone is designed for effortless one-handed D-pad navigation with clear on-screen hints at the bottom of the screen.</p>
+            <table class="key-table">
+              <thead>
+                <tr>
+                  <th>Button</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><kbd>▲</kbd> <kbd>▼</kbd> <kbd>◀</kbd> <kbd>▶</kbd></td>
+                  <td>Move focus smoothly across Recent apps, Pinned apps, All apps, TV inputs, Weather, and Settings.</td>
+                </tr>
+                <tr>
+                  <td><kbd>OK</kbd> / <kbd>Select</kbd></td>
+                  <td>Open the focused app, switch to a TV input, or activate a control.</td>
+                </tr>
+                <tr>
+                  <td>Hold <kbd>OK</kbd> on an app</td>
+                  <td>Enter <strong>Arrange</strong> mode — use <kbd>◀</kbd> / <kbd>▶</kbd> to reorder apps, pin or unpin, or hide an app from the current profile.</td>
+                </tr>
+                <tr>
+                  <td><kbd>Back</kbd></td>
+                  <td>Close any open overlay or drawer. On the Home screen, optionally starts <strong>Ambient mode</strong> when enabled in Settings.</td>
+                </tr>
+                <tr>
+                  <td><kbd>Menu</kbd></td>
+                  <td>Jump straight to <strong>Settings</strong> from the Home screen.</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
 
-<section id="winddown">
-  <h2>Wind-down</h2>
-  <p>With <strong>Gentle wind-down</strong> enabled, two soft cues protect late-evening eyes: during your configured <strong>Quiet hours</strong> (default 10 pm to 5 am), the wallpaper gains a warm amber tint and gently dims; once continuous viewing exceeds your <strong>Break reminder</strong> (default 2 hours), the session timer adopts an accent tint and prompts <em>"Time for a break?"</em>.</p>
-</section>
+          <section id="themes" class="card guide-section" data-elf-ledge>
+            <h2>2. Themes, E-Ink &amp; Christmas</h2>
+            <p>Open <strong>Settings › Theme</strong> to choose from eight printed paper stocks or let the room shift automatically with daylight:</p>
+            <ul>
+              <li><strong>Follows the day:</strong> Automatically switches themes for Morning, Afternoon, Evening, and Night using real sunrise and sunset times for your weather location.</li>
+              <li><strong>Day &amp; Night palettes:</strong> <em>Morning Paper</em>, <em>Kraft</em>, <em>Sage</em>, <em>E-Ink</em>, <em>Twilight</em>, <em>Indigo</em>, and <em>Night Print</em>.</li>
+              <li><strong>E-Ink:</strong> A pure grayscale e-paper look in charcoal ink and five neutral tones. Works in Home, Follows the day, Ambient mode, and the Android TV Screensaver, while respecting your chosen Icon style (<em>Original</em>, <em>Printed</em>, or <em>Letter</em>).</li>
+              <li><strong>Christmas (seasonal):</strong> Warm winter paper with falling halftone snowflakes, twinkling fairy lights, a cozy winter cottage with rising chimney smoke, red-suited Santa &amp; reindeer sleigh, a golden-wand Angel sprinkling stars, and two calm roaming elves (<strong>Pip</strong> &amp; <strong>Holly</strong>) who sit on your app cards waving and calmly hop to another card about once a minute.</li>
+            </ul>
+            <div class="callout">
+              <strong>Motion modes:</strong> Standard themes support <strong>Flowing</strong>, <strong>E-ink steps</strong>, and <strong>Still</strong>. The animated <strong>Christmas</strong> theme uses <strong>Flowing</strong> and <strong>Still</strong> so snow and characters stay smooth and calm.
+            </div>
+          </section>
 
-<section id="backup">
-  <h2>Back up and restore</h2>
-  <p>Halftone exports and imports the exact same <code>halftone-settings.json</code> envelope (<code>kind: "halftone-settings"</code>, version 6 with automatic v4/v5 Tizen migration) as <a href="https://github.com/Ranjandas/halftone">Halftone for Tizen</a>, so you can move all profiles, locations, themes, app orders and pins straight across TVs:</p>
-  <ul>
-    <li><strong>Phone or computer (QR):</strong> opens a temporary local Wi-Fi web page on the TV and shows a QR code. Scan it from a phone on the same network to download <code>halftone-settings.json</code> or upload a backup right back into the TV. The server closes immediately as soon as you leave the QR screen.</li>
-    <li><strong>Save to file / Load from file:</strong> saves or restores via Android's document picker when present, or falls back cleanly to the app's local storage folder on stripped-down Android TV firmwares. Loading requires pressing <span class="key">OK</span> twice within 4 seconds to avoid accidental overwrites.</li>
-    <li><strong>Load from a web link:</strong> fetch a hosted JSON backup URL (such as a private GitHub gist) directly into the TV.</li>
-  </ul>
-</section>
+          <section id="wallpaper" class="card guide-section">
+            <h2>3. Wallpaper &amp; Grain</h2>
+            <p>Under <strong>Settings › Wallpaper</strong>, choose how the background ink behaves:</p>
+            <ul>
+              <li><strong>8 Patterns:</strong> <em>Bloom</em>, <em>Horizon</em>, <em>Rings</em>, <em>Drift</em>, <em>Press</em>, <em>Weave</em>, <em>Constellation</em>, and <em>Weather</em> (which reacts live to current rain, snow, clouds, or clear skies).</li>
+              <li><strong>Grain smoothness:</strong> Switch between <strong>Smooth</strong> (subtle matte finish), <strong>Medium</strong>, and <strong>Fine</strong> halftone dot screens.</li>
+              <li><strong>Icon style:</strong> Show apps in <strong>Original</strong> full-colour badges, <strong>Printed</strong> duotone ink, or minimalist <strong>Letter</strong> monograms.</li>
+            </ul>
+          </section>
 
-<section id="data">
-  <h2>About Halftone &amp; your data</h2>
-  <p>Scroll to the bottom of Settings for <strong>About Halftone</strong>, showing exact app version, version code, build date/timestamp, Git commit SHA, build type, whether Halftone is currently your active Default Home launcher (with a button to open Home app settings), device model, Android TV API level, display resolution and refresh rate, the active wallpaper GPU renderer, and a scannable QR code pointing straight to this guide.</p>
-  <p>All settings remain locally inside Android DataStore on your TV. Literata and Figtree fonts ship bundled offline under the SIL Open Font License. Internet requests happen only for:</p>
-  <ul>
-    <li><strong>Weather:</strong> rounded coordinates sent every 30 minutes to <a href="https://open-meteo.com/">Open-Meteo</a> (or <a href="https://api.met.no/">MET Norway</a> when falling back), and typed town queries to Open-Meteo Geocoding.</li>
-    <li><strong>Detect from internet address</strong> (only when clicked in Weather location): <a href="https://ipapi.co/">ipapi.co</a> returns an approximate town/coordinates.</li>
-    <li><strong>Calendar line</strong> (only if you paste an iCal link): downloads your <code>.ics</code> feed every 30 minutes.</li>
-  </ul>
-</section>
-</article>
-</div>
-</div></main>
-<footer class="rule"><div class="wrap">
-  <span>Halftone is MIT-licensed, open-source software. It is not made by or affiliated with Google or Android TV.</span>
-  <span><a href="https://github.com/Ranjandas/halftone-androidtv">Source on GitHub</a> · <a href="https://github.com/Ranjandas/halftone">Original Tizen project</a></span>
-</div></footer>
-<script>
-{for(const pre of document.querySelectorAll('pre')){const b=document.createElement('button');b.className='copy';b.type='button';b.textContent='Copy';
-  b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(pre.querySelector('code').textContent);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1600)});pre.appendChild(b)}}
-</script>
+          <section id="apps" class="card guide-section">
+            <h2>4. Apps, Recent &amp; Inputs</h2>
+            <ul>
+              <li><strong>Recent apps:</strong> Your most recently launched apps appear automatically at the top of the Home screen for instant one-click return.</li>
+              <li><strong>Pinned &amp; All apps:</strong> Hold <kbd>OK</kbd> on any app tile to reorder it, pin it to the main row, or hide it from the current profile. Use <strong>Settings › Add or restore apps</strong> to bring hidden apps back at any time.</li>
+              <li><strong>TV inputs:</strong> Connected HDMI and tuner sources appear automatically via Android's <code>TvInputManager</code>. On streaming dongles with no external inputs, the row stays cleanly hidden.</li>
+            </ul>
+          </section>
+
+          <section id="weather" class="card guide-section">
+            <h2>5. Weather &amp; Calendar</h2>
+            <ul>
+              <li><strong>Live forecasts:</strong> Uses keyless <strong>Open-Meteo</strong> forecasts with an automatic <strong>MET Norway</strong> fallback, cached locally so the weather card stays populated even briefly offline.</li>
+              <li><strong>Location:</strong> Set any city in <strong>Settings › Weather place</strong> or let Halftone detect your approximate city automatically. Toggle °C / °F and show or hide the 5-day outlook.</li>
+              <li><strong>Private Calendar:</strong> Paste any private iCal (<code>.ics</code> or <code>webcal://</code>) URL in <strong>Settings › Calendar</strong> to show your next upcoming event quietly under the clock.</li>
+            </ul>
+          </section>
+
+          <section id="profiles" class="card guide-section">
+            <h2>6. Profiles &amp; Kids PIN</h2>
+            <p>Create up to <strong>6 family profiles</strong> in <strong>Settings › Profiles</strong>. Each profile keeps its own theme, wallpaper pattern, icon style, pinned apps, and hidden apps.</p>
+            <ul>
+              <li><strong>Kids mode:</strong> Mark any profile as a Kids profile to hide settings and show only approved apps.</li>
+              <li><strong>4-digit Kids PIN:</strong> Set a PIN to lock grown-up profiles and Settings behind a TV-friendly numeric pad.</li>
+              <li><strong>Ask who's watching:</strong> Optionally show a clean profile picker whenever Halftone wakes up.</li>
+            </ul>
+          </section>
+
+          <section id="oled" class="card guide-section">
+            <h2>7. OLED Care &amp; Screensaver</h2>
+            <ul>
+              <li><strong>Sub-pixel shift:</strong> Gently drifts elements by a few pixels over time to protect OLED panels from static burn-in.</li>
+              <li><strong>Evening wind-down:</strong> Softens contrast and adds subtle warmth during your chosen quiet hours.</li>
+              <li><strong>Ambient mode:</strong> Displays a calm full-screen clock, the daily word of the day, and your active halftone or Christmas wallpaper after your chosen idle timeout (or when pressing <kbd>Back</kbd> on Home).</li>
+              <li><strong>Android TV Screensaver:</strong> Halftone ships a native <code>DreamService</code>. Select <strong>Halftone</strong> in Android TV's <em>Settings › System › Ambient mode / Screen saver</em> to use it system-wide.</li>
+            </ul>
+          </section>
+
+          <section id="backup" class="card guide-section">
+            <h2>8. Backup &amp; Restore</h2>
+            <p>Every profile, theme, weather place, calendar link, and app order exports cleanly to a single <code>halftone-settings.json</code> file under <strong>Settings › Back up and restore</strong>:</p>
+            <ul>
+              <li><strong>Phone or computer (QR):</strong> Starts a temporary, local-network web companion right on your TV. Scan the QR code with your phone to download or upload a backup in seconds — nothing leaves your Wi-Fi.</li>
+              <li><strong>Local file:</strong> Save or load directly through Android's document picker or app storage.</li>
+              <li><strong>Web link:</strong> Import a backup directly from a private HTTPS URL.</li>
+            </ul>
+          </section>
+
+          <section id="about" class="card guide-section">
+            <h2>9. About &amp; Privacy</h2>
+            <p>Open <strong>Settings › About Halftone</strong> to view the installed version, version code, build date, Git commit SHA, Default Home status, display resolution, GPU renderer, and a QR link back to this guide.</p>
+            <p class="soft"><strong>Privacy commitment:</strong> Halftone contains zero ads, zero analytics, zero crash-reporting SDKs, and zero Google Play dependencies. Network calls are made only when you fetch weather forecasts or your own optional iCal feed.</p>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>Halftone for Android TV · MIT License · Not affiliated with Google or Android TV.</span>
+        <span>
+          <a href="index.html">Home</a> ·
+          <a href="install.html">Install</a> ·
+          <a href="https://github.com/Ranjandas/halftone-androidtv">Source on GitHub</a> ·
+          <a href="https://github.com/Ranjandas/halftone-androidtv/releases">Releases</a>
+        </span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="site.js"></script>
 </body>
 </html>

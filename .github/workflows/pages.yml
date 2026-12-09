@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify website files
         run: |
-          for f in site/index.html site/install.html site/guide.html site/preview/index.html site/site.css site/icon.png; do
+          for f in site/index.html site/install.html site/guide.html site/site.css site/site.js site/icon.png; do
             test -f "$f" || { echo "Missing $f"; exit 1; }
           done
       - uses: actions/configure-pages@v5
