@@ -1366,7 +1366,7 @@ private fun DefaultLauncherSection(
                 HalftoneFocusable(
                     onClick = onOpenAccessibilitySettings,
                     cornerRadius = 999.dp,
-                    tinted = true,
+                    tinted = false,
                     motionMode = motionMode,
                     modifier = Modifier.testTag("open_accessibility_settings"),
                 ) {
@@ -1492,7 +1492,7 @@ private fun AboutHalftoneSection(
                     HalftoneFocusable(
                         onClick = onOpenHomeSettings,
                         cornerRadius = 999.dp,
-                        tinted = true,
+                        tinted = false,
                         motionMode = motionMode,
                         modifier = Modifier.testTag("open_home_settings"),
                     ) {

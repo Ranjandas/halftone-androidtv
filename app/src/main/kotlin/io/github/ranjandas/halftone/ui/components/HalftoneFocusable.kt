@@ -70,12 +70,12 @@ fun rememberTileIconColor(accentColor: Color, focused: Boolean = LocalHalftoneFo
     return Color(colorMix(accentColor.toArgb(), palette.ink.toArgb(), 0.80f))
 }
 
-internal const val FOCUSED_FILL_MIX = 0.38f
-internal const val SELECTED_FILL_MIX = 0.34f
+internal const val FOCUSED_FILL_MIX = 0.08f
+internal const val SELECTED_FILL_MIX = 0.28f
 internal const val FOCUSED_DOT_STEP_DP = 9f
 internal const val FOCUSED_DOT_RADIUS_DP = 0.9f
-internal const val FOCUSED_DOT_ALPHA_LIGHT = 0.20f
-internal const val FOCUSED_DOT_ALPHA_DARK = 0.30f
+internal const val FOCUSED_DOT_ALPHA_LIGHT = 0.14f
+internal const val FOCUSED_DOT_ALPHA_DARK = 0.24f
 
 internal data class FocusableStyle(
     val baseFill: Color,
@@ -97,7 +97,10 @@ internal fun resolveFocusableStyle(
     val inkArgb = palette.ink.toArgb()
     val cardArgb = palette.card.toArgb()
 
+    // #60: Keep focused and selected clearly distinct — selected carries the accent fill;
+    // focused uses a clean high-contrast paper surface (plus bold ink ring, halo & scale).
     val baseFill = when {
+        focused && selected -> Color(colorMix(palette.accent.toArgb(), paperArgb, SELECTED_FILL_MIX))
         focused -> Color(colorMix(hiArgb, paperArgb, FOCUSED_FILL_MIX))
         fillOverride != null -> fillOverride
         selected -> Color(colorMix(palette.accent.toArgb(), paperArgb, SELECTED_FILL_MIX))
@@ -124,10 +127,11 @@ internal fun resolveFocusableStyle(
 }
 
 /**
- * Coloured e-ink TV focusable container matching `.f`, `.tint`, `.f:focus`, and `.moving` in `launcher.css`:
- * - Resting: faint tint (`colorMix(hi 13%, card)` when [tinted], else `card`) + `2.dp` `rule` border.
- * - Focused: `1.05x` scale, `colorMix(hi 38%, paper)` fill + subtle `9.dp` translucent radial halftone dot matrix,
- *   `2.dp` `ink` border, `4.dp` `paper` halo + `3.dp` outer ring + `10.dp` coloured drop lip.
+ * Coloured e-ink TV focusable container:
+ * - Resting: clean card (or faint 13% tint when [tinted]) + `2.dp` `rule` border.
+ * - Selected (unfocused): soft accent fill (`28%` accent) + subtle accent border, no halo/scale.
+ * - Focused: `1.06x` scale, crisp paper fill (or selected fill if also selected), `3.dp` `ink`
+ *   border, `4.dp` `paper` halo + `4.dp` outer `ink` ring + `10.dp` drop lip.
  * - Supports D-pad OK tap, 550ms long-press OK, pointer clicks, and optional [onKeyEvent] interception.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -163,8 +167,8 @@ fun HalftoneFocusable(
     }
 
     val targetScale = when {
-        isMoving -> 1.06f
-        focused -> 1.05f
+        isMoving -> 1.07f
+        focused -> 1.06f
         else -> 1f
     }
     val targetLiftDp = if (isMoving) -14f else 0f
@@ -187,9 +191,9 @@ fun HalftoneFocusable(
     )
     val baseFill = style.baseFill
     val dotColor = style.dotColor
-    val outerRingColor = Color(colorMix(hiArgb, inkArgb, 0.70f))
-    val dropLipColor = Color(withAlpha(hiArgb, 0.45f))
-    val restingBorderColor = if (selected) palette.ink else palette.rule
+    val outerRingColor = palette.ink
+    val dropLipColor = Color(withAlpha(inkArgb, if (palette.isDark) 0.45f else 0.28f))
+    val restingBorderColor = if (selected) Color(colorMix(palette.accent.toArgb(), inkArgb, 0.55f)) else palette.rule
     val activeContentColor = style.contentColor
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -209,7 +213,7 @@ fun HalftoneFocusable(
                 val baseRoundRect = RoundRect(baseRect, CornerRadius(rPx, rPx))
 
                 if (focused) {
-                    // Drop lip shadow (0 10px 0 -2px color-mix(hi 45%, transparent))
+                    // Drop lip shadow
                     val lipInset = 2.dp.toPx()
                     val lipDrop = 10.dp.toPx()
                     drawRoundRect(
@@ -221,8 +225,8 @@ fun HalftoneFocusable(
                         ),
                         cornerRadius = CornerRadius(rPx, rPx),
                     )
-                    // Outer accent ring (7dp spread = 3dp ring outside 4dp paper halo)
-                    val outerSpread = 7.dp.toPx()
+                    // Outer ink focus ring (8dp spread = 4dp ring outside 4dp paper halo)
+                    val outerSpread = 8.dp.toPx()
                     drawRoundRect(
                         color = outerRingColor,
                         topLeft = Offset(-outerSpread, -outerSpread),
