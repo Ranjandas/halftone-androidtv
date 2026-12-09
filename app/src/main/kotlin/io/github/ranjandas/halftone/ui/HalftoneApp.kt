@@ -184,7 +184,7 @@ fun HalftoneApp(
         resolvedWeatherRepo.loadCached(activePlace)
         while (true) {
             resolvedWeatherRepo.refreshIfNeeded(activePlace, force = false)
-            delay(60_000L)
+            delay(resolvedWeatherRepo.nextRetryDelayMs())
         }
     }
 
@@ -382,7 +382,10 @@ fun HalftoneApp(
                 aboutInfo = DeviceInfoProvider.collect(context)
                 homeOverrideEnabled = HomeTakeoverPreferences.isOverrideEnabled(context)
                 scope.launch {
-                    resolvedWeatherRepo.refreshIfNeeded(currentPlace, force = false)
+                    resolvedWeatherRepo.refreshIfNeeded(
+                        currentPlace,
+                        force = resolvedWeatherRepo.state.value.failed,
+                    )
                     resolvedCalendarRepo.refreshIfNeeded(currentCalendarUrl, force = false)
                 }
             }
