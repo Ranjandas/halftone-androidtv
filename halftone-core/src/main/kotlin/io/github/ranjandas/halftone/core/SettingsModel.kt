@@ -145,6 +145,7 @@ data class HalftoneStore(
     val pin: String? = null,
     val place: Place? = null,
     val calendar: String? = null,
+    val seasonalForAll: Boolean = false,
     val data: Map<String, ProfileSettingsPatch> = emptyMap(),
 )
 

@@ -439,37 +439,55 @@ fun HalftoneApp(
     val wx = weatherState.cache?.data
     val todayIso = now.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
     val sunToday = DayPartCalculator.sunTimes(wx?.days, wx?.sunrise, wx?.sunset, todayIso)
-    val sunsetIso = wx?.let { f ->
-        val i = f.days.indexOf(todayIso)
-        if (i >= 0) f.sunset.getOrNull(i) else f.sunset.firstOrNull()
-    }
-    val sunsetText = sunsetIso?.let { ClockAndEdition.formatLocalTime(it, settings.h24) }.orEmpty()
-
     val previewMins = previewPart?.let { DayPartCalculator.dayPartMiddle(it, sun = sunToday) }
     val displayHour = previewMins?.div(60) ?: now.hour
     val displayMinute = previewMins?.rem(60) ?: now.minute
     val displayNow = if (previewPart == null) now else now.withHour(displayHour).withMinute(displayMinute)
+    val displayMins = displayHour * 60 + displayMinute
     val calendarLine = CalendarLogic.calendarLine(calendarState.cache?.events, displayNow, settings.h24)
 
+    // #61: After sunset (or before dawn), show the next Sunrise instead of today's past Sunset.
+    val sunsetText = wx?.let { f ->
+        val idx = f.days.indexOf(todayIso).takeIf { it >= 0 } ?: 0
+        val isAfterSunset = sunToday != null && displayMins >= sunToday.setMinutes
+        val isBeforeSunrise = sunToday != null && displayMins < sunToday.riseMinutes
+        if (isAfterSunset || isBeforeSunrise) {
+            val nextSunriseIso = if (isAfterSunset) {
+                f.sunrise.getOrNull(idx + 1) ?: f.sunrise.getOrNull(idx)
+            } else {
+                f.sunrise.getOrNull(idx)
+            }
+            nextSunriseIso?.let { "Sunrise ${ClockAndEdition.formatLocalTime(it, settings.h24)}" }
+        } else {
+            f.sunset.getOrNull(idx)?.let { "Sunset ${ClockAndEdition.formatLocalTime(it, settings.h24)}" }
+        }
+    }.orEmpty()
+
+    val effectiveThemeChoice = if (store.seasonalForAll) HalftoneThemes.CHRISTMAS.id else settings.theme
     val resolvedThemeId = DayPartCalculator.resolveThemeId(
-        choice = settings.theme,
+        choice = effectiveThemeChoice,
         hour = displayHour,
         minute = displayMinute,
         sun = sunToday,
         themes = settings.dayThemes,
     )
     var lastShownThemeId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(resolvedThemeId, settings.theme, activeLayer) {
+    LaunchedEffect(resolvedThemeId, effectiveThemeChoice, activeLayer) {
         if (lastShownThemeId != null &&
             lastShownThemeId != resolvedThemeId &&
-            settings.theme == "auto" &&
+            effectiveThemeChoice == "auto" &&
             activeLayer == ActiveLayer.HOME
         ) {
             flashNonce++
         }
         lastShownThemeId = resolvedThemeId
     }
-    val theme = HalftoneThemes.get(resolvedThemeId)
+    val currentDayPart = previewPart ?: DayPartCalculator.dayPartAt(displayMins, sunToday)
+    val theme = if (resolvedThemeId == HalftoneThemes.CHRISTMAS.id && currentDayPart == DayPart.NIGHT) {
+        HalftoneThemes.CHRISTMAS_NIGHT
+    } else {
+        HalftoneThemes.get(resolvedThemeId)
+    }
     val palette = rememberAnimatedHalftonePalette(theme)
 
     val chosenPattern = WallpaperPattern.byId(settings.pattern)

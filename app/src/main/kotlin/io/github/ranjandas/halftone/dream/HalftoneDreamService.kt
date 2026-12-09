@@ -22,6 +22,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import io.github.ranjandas.halftone.core.DayPart
 import io.github.ranjandas.halftone.core.DayPartCalculator
 import io.github.ranjandas.halftone.core.HalftoneStore
 import io.github.ranjandas.halftone.core.HalftoneThemes
@@ -142,14 +143,20 @@ class HalftoneDreamService : DreamService() {
         val wx = weatherState.cache?.data
         val todayIso = now.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
         val sunToday = DayPartCalculator.sunTimes(wx?.days, wx?.sunrise, wx?.sunset, todayIso)
+        val effectiveThemeChoice = if (store.seasonalForAll) HalftoneThemes.CHRISTMAS.id else settings.theme
         val themeId = DayPartCalculator.resolveThemeId(
-            choice = settings.theme,
+            choice = effectiveThemeChoice,
             hour = now.hour,
             minute = now.minute,
             sun = sunToday,
             themes = settings.dayThemes,
         )
-        val theme = HalftoneThemes.get(themeId)
+        val currentDayPart = DayPartCalculator.dayPartAt(now.hour * 60 + now.minute, sunToday)
+        val theme = if (themeId == HalftoneThemes.CHRISTMAS.id && currentDayPart == DayPart.NIGHT) {
+            HalftoneThemes.CHRISTMAS_NIGHT
+        } else {
+            HalftoneThemes.get(themeId)
+        }
         val palette = rememberAnimatedHalftonePalette(theme)
         val chosenPattern = WallpaperPattern.byId(settings.pattern)
         val resolvedPattern = PatternResolver.resolvePattern(

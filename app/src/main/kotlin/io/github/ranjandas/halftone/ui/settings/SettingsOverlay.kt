@@ -371,6 +371,20 @@ fun SettingsOverlay(
                         }
                     }
                 }
+                if (settings.theme == HalftoneThemes.CHRISTMAS.id || store.seasonalForAll) {
+                    SegmentedPrefRow(
+                        label = "Christmas for all profiles",
+                        options = listOf("true" to "Whole household", "false" to "This profile only"),
+                        currentValue = store.seasonalForAll.toString(),
+                        testPrefix = "pref_seasonal_all",
+                        motionMode = motionMode,
+                        onSelect = { valId ->
+                            val enableAll = valId == "true"
+                            onUpdateStore { it.copy(seasonalForAll = enableAll) }
+                            onFlash()
+                        },
+                    )
+                }
             }
 
             // 2. Wallpaper pattern (8 cards)
