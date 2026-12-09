@@ -18,12 +18,12 @@ A calm, colour e-paper style launcher for Android TV and Google TV, built native
 
 ## Sideload via ADB
 
-Download `Halftone-AndroidTV-v0.5.3.apk` from [GitHub Releases](https://github.com/Ranjandas/halftone-androidtv/releases) and install on an Android TV / Google TV device with Wireless debugging (or port `5555`) enabled:
+Download `Halftone-AndroidTV-v0.5.4.apk` from [GitHub Releases](https://github.com/Ranjandas/halftone-androidtv/releases) and install on an Android TV / Google TV device with Wireless debugging (or port `5555`) enabled:
 
 ```sh
 adb pair <TV_IP>:<PAIRING_PORT>   # once for Wireless debugging
 adb connect <TV_IP>:<DEBUG_PORT>
-adb install -r Halftone-AndroidTV-v0.5.3.apk
+adb install -r Halftone-AndroidTV-v0.5.4.apk
 adb shell am start -n io.github.ranjandas.halftone/.MainActivity
 ```
 
