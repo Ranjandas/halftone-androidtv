@@ -408,4 +408,43 @@ class HalftoneCoreTest {
         }
         assertEquals("That backup is from a newer Halftone. Update this TV first.", newerEx.message)
     }
+
+    @Test
+    fun `showAllApps defaults on for standard profiles, off for Kids, and includes newly installed apps`() {
+        val standardDefaults = SettingsLogic.defaultProfileSettings(
+            isKids = false,
+            defaultOrder = listOf("YouTube", "Netflix"),
+        )
+        val kidsDefaults = SettingsLogic.defaultProfileSettings(
+            isKids = true,
+            defaultOrder = listOf("YouTube", "Netflix"),
+        )
+        assertTrue(standardDefaults.showAllApps)
+        assertFalse(kidsDefaults.showAllApps)
+
+        val installedNow = listOf("YouTube", "Netflix", "Jellyfin", "SmartTube")
+
+        // Standard profile (showAllApps = true) automatically includes newly installed apps & preserves order
+        val mergedStandard = SettingsLogic.mergeSettings(
+            defaults = standardDefaults,
+            patch = ProfileSettingsPatch(order = listOf("Netflix", "YouTube"), hidden = listOf("SmartTube")),
+            knownBuiltInApps = listOf("YouTube", "Netflix"),
+            allInstalledApps = installedNow,
+        )
+        assertEquals(listOf("Netflix", "YouTube", "Jellyfin", "SmartTube"), mergedStandard.order)
+        assertEquals(listOf("SmartTube"), mergedStandard.hidden)
+
+        // Kids profile (showAllApps = false) stays curated and excludes un-added installed apps
+        val mergedKids = SettingsLogic.mergeSettings(
+            defaults = kidsDefaults,
+            patch = null,
+            knownBuiltInApps = listOf("YouTube", "Netflix"),
+            allInstalledApps = installedNow,
+        )
+        assertEquals(listOf("YouTube", "Netflix"), mergedKids.order)
+
+        // Toggling showAllApps off on a standard profile persists via settingsDiff
+        val diff = SettingsLogic.settingsDiff(standardDefaults, standardDefaults.copy(showAllApps = false))
+        assertEquals(false, diff.showAllApps)
+    }
 }

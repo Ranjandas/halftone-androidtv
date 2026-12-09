@@ -197,8 +197,16 @@ fun HalftoneApp(
     val initialApps = remember(installedApps) {
         appRepository.computeInitialApps(installedApps)
     }
-    val settings = remember(store, initialApps) {
-        SettingsRepository.effectiveSettings(store, initialApps.order, initialApps.added)
+    val allInstalledLabels = remember(installedApps) {
+        installedApps.map { it.label }.distinct()
+    }
+    val settings = remember(store, initialApps, allInstalledLabels) {
+        SettingsRepository.effectiveSettings(
+            store = store,
+            defaultOrder = initialApps.order,
+            defaultAdded = initialApps.added,
+            allInstalledApps = allInstalledLabels,
+        )
     }
     val activeProfile = remember(store) {
         store.profiles.firstOrNull { it.id == store.cur } ?: store.profiles.first()
@@ -667,7 +675,7 @@ fun HalftoneApp(
                     showToast("$name isn't installed on this TV")
                 } else {
                     scope.launch {
-                        settingsRepository.updateCurrentProfileSettings(initialApps.order, initialApps.added) { s ->
+                        settingsRepository.updateCurrentProfileSettings(initialApps.order, initialApps.added, allInstalledLabels) { s ->
                             s.copy(recent = SettingsLogic.recordRecent(s.recent, name))
                         }
                     }
@@ -691,7 +699,7 @@ fun HalftoneApp(
             },
             onMoveStep = { name, dir ->
                 scope.launch {
-                    settingsRepository.updateCurrentProfileSettings(initialApps.order, initialApps.added) { s ->
+                    settingsRepository.updateCurrentProfileSettings(initialApps.order, initialApps.added, allInstalledLabels) { s ->
                         s.copy(order = SettingsLogic.moveTile(s.order, s.hidden, name, dir))
                     }
                 }
@@ -700,7 +708,7 @@ fun HalftoneApp(
                 movingTile = null
                 if (hide) {
                     scope.launch {
-                        settingsRepository.updateCurrentProfileSettings(initialApps.order, initialApps.added) { s ->
+                        settingsRepository.updateCurrentProfileSettings(initialApps.order, initialApps.added, allInstalledLabels) { s ->
                             if (name in s.hidden) s else s.copy(hidden = s.hidden + name)
                         }
                     }
@@ -730,6 +738,7 @@ fun HalftoneApp(
                         settingsRepository.updateCurrentProfileSettings(
                             initialApps.order,
                             initialApps.added,
+                            allInstalledLabels,
                             transform,
                         )
                     }
@@ -1073,7 +1082,7 @@ fun HalftoneApp(
                 motionMode = motionMode,
                 onAddApp = { app ->
                     scope.launch {
-                        settingsRepository.updateCurrentProfileSettings(initialApps.order, initialApps.added) { s ->
+                        settingsRepository.updateCurrentProfileSettings(initialApps.order, initialApps.added, allInstalledLabels) { s ->
                             if (app.label in s.order) {
                                 s
                             } else {
@@ -1103,7 +1112,7 @@ fun HalftoneApp(
                 motionMode = motionMode,
                 onTogglePin = { name ->
                     scope.launch {
-                        settingsRepository.updateCurrentProfileSettings(initialApps.order, initialApps.added) { s ->
+                        settingsRepository.updateCurrentProfileSettings(initialApps.order, initialApps.added, allInstalledLabels) { s ->
                             val nextPinned = if (name in s.pinned) s.pinned - name else s.pinned + name
                             s.copy(pinned = nextPinned)
                         }

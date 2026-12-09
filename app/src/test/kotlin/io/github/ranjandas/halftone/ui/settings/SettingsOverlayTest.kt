@@ -314,7 +314,11 @@ class SettingsOverlayTest {
         composeRule.onNodeWithTag("open_dream_settings").performScrollTo().performClick()
         assertEquals(1, dreamSettingsOpened)
 
-        // Add an app & Pinned apps buttons
+        // Show all installed apps gates "Add an app": hidden while On, shown once toggled Off
+        composeRule.onNodeWithTag("all_apps_auto_hint").performScrollTo().assertExists()
+        composeRule.onNodeWithTag("open_add_apps").assertDoesNotExist()
+        composeRule.onNodeWithTag("pref_show_all_apps_false").performScrollTo().performClick()
+        assertFalse(settingsState.showAllApps)
         composeRule.onNodeWithTag("open_add_apps").performScrollTo().performClick()
         assertEquals(1, addAppsOpened)
         composeRule.onNodeWithTag("open_pinned_apps").performScrollTo()

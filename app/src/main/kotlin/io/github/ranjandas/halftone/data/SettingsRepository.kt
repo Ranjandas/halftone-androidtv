@@ -37,6 +37,7 @@ class SettingsRepository(
     suspend fun updateCurrentProfileSettings(
         defaultOrder: List<String>,
         defaultAdded: List<AddedApp>,
+        allInstalledApps: List<String> = emptyList(),
         transform: (ProfileSettings) -> ProfileSettings,
     ) {
         updateStore { store ->
@@ -50,6 +51,7 @@ class SettingsRepository(
                 defaults = defaults,
                 patch = store.data[store.cur],
                 knownBuiltInApps = defaultOrder,
+                allInstalledApps = allInstalledApps,
             )
             val updated = transform(current)
             val diff = SettingsLogic.settingsDiff(defaults, updated)
@@ -77,6 +79,7 @@ class SettingsRepository(
             store: HalftoneStore,
             defaultOrder: List<String>,
             defaultAdded: List<AddedApp>,
+            allInstalledApps: List<String> = emptyList(),
         ): ProfileSettings {
             val profile = store.profiles.firstOrNull { it.id == store.cur } ?: store.profiles.first()
             val defaults = SettingsLogic.defaultProfileSettings(
@@ -88,6 +91,7 @@ class SettingsRepository(
                 defaults = defaults,
                 patch = store.data[store.cur],
                 knownBuiltInApps = defaultOrder,
+                allInstalledApps = allInstalledApps,
             )
         }
     }
