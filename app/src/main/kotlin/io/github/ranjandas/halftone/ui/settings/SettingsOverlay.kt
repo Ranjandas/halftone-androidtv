@@ -91,6 +91,7 @@ import io.github.ranjandas.halftone.ui.components.HalftoneVectorIcon
 import io.github.ranjandas.halftone.ui.components.QrCodeView
 import io.github.ranjandas.halftone.ui.components.rememberTileIconColor
 import io.github.ranjandas.halftone.ui.home.ProfileAvatarCircle
+import io.github.ranjandas.halftone.ui.home.profileInkColor
 import io.github.ranjandas.halftone.ui.theme.HalftoneTypography
 import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
 import kotlin.math.hypot
@@ -971,7 +972,7 @@ fun SettingsOverlay(
                                 )
                                 SettingsActionPill(
                                     label = "Colour",
-                                    accentColor = palette.processColor(p.ink + 1),
+                                    accentColor = profileInkColor(p.ink + 1, palette.isDark),
                                     tag = "prof_ink_${p.id}",
                                     motionMode = motionMode,
                                     onClick = {
