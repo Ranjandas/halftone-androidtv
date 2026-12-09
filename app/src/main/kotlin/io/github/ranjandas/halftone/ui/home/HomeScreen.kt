@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,9 +39,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import android.graphics.Paint as AndroidPaint
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -50,6 +55,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -64,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import io.github.ranjandas.halftone.core.ClockAndEdition
 import io.github.ranjandas.halftone.core.DayPart
 import io.github.ranjandas.halftone.core.DayPartCalculator
+import io.github.ranjandas.halftone.core.HalftoneThemes
 import io.github.ranjandas.halftone.core.HomeSection
 import io.github.ranjandas.halftone.core.IconHalftone
 import io.github.ranjandas.halftone.core.IconStyle
@@ -126,7 +134,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalHalftonePalette.current
-    val motionMode = MotionMode.byId(settings.motion)
+    val isChristmas = palette.themeId == HalftoneThemes.CHRISTMAS.id
+    val motionMode = HalftoneThemes.resolveEffectiveMotionMode(palette.themeId, MotionMode.byId(settings.motion))
     val iconStyle = IconStyle.byId(settings.icons)
     val show = settings.show
 
@@ -157,6 +166,39 @@ fun HomeScreen(
     val firstFocusRequester = remember { FocusRequester() }
     val scrollState = rememberScrollState()
     val scrollScope = rememberCoroutineScope()
+    val rootCoordsRef = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val cardLedgesMap = remember { LinkedHashMap<String, ElfLedge>() }
+    val elfEngine = remember { ChristmasElfEngine() }
+
+    fun recordCardLedge(id: String, coords: LayoutCoordinates) {
+        if (!isChristmas) return
+        val root = rootCoordsRef[0] ?: return
+        if (!root.isAttached || !coords.isAttached) return
+        val pos = root.localPositionOf(coords, Offset.Zero)
+        val w = coords.size.width.toFloat()
+        if (w <= 0f) return
+        val inset = minOf(24f, w * 0.2f)
+        cardLedgesMap[id] = ElfLedge(
+            id = id,
+            left = pos.x + inset,
+            right = pos.x + w - inset,
+            top = pos.y,
+        )
+    }
+
+    fun emitFocusSparkle(id: String) {
+        if (!isChristmas || motionMode == MotionMode.STILL) return
+        val ledge = cardLedgesMap[id] ?: return
+        val width = (ledge.right - ledge.left).coerceAtLeast(40f)
+        elfEngine.emitFocusSparkles(
+            centerX = (ledge.left + ledge.right) * 0.5f,
+            topY = ledge.top,
+            width = width,
+            goldColor = palette.c3,
+            redColor = palette.c1,
+        )
+    }
+
     fun scrollToTopIfNeeded() {
         if (scrollState.value > 0) {
             scrollScope.launch {
@@ -179,22 +221,27 @@ fun HomeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(scrollState),
+            .onGloballyPositioned { rootCoordsRef[0] = it },
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = STAGE_HEIGHT.dp)
-                .graphicsLayer {
-                    translationX = pixelShiftOffset.first.dp.toPx()
-                    translationY = pixelShiftOffset.second.dp.toPx()
-                }
-                .padding(start = 104.dp, end = 104.dp, top = 28.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+                .fillMaxSize()
+                .verticalScroll(scrollState),
         ) {
             Column(
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = STAGE_HEIGHT.dp)
+                    .graphicsLayer {
+                        translationX = pixelShiftOffset.first.dp.toPx()
+                        translationY = pixelShiftOffset.second.dp.toPx()
+                    }
+                    .padding(start = 104.dp, end = 104.dp, top = 28.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
         // 1. Morning edition header
         if (show[HomeSection.EDITION.key] != false) {
             Row(
@@ -210,13 +257,21 @@ fun HomeScreen(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    Text(
-                        text = "The Living Room",
-                        fontFamily = HalftoneTypography.Literata,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = 32.sp,
-                        color = palette.ink,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (isChristmas) {
+                            HollyFlourishIcon(palette = palette)
+                        }
+                        Text(
+                            text = "The Living Room",
+                            fontFamily = HalftoneTypography.Literata,
+                            fontStyle = FontStyle.Italic,
+                            fontSize = 32.sp,
+                            color = palette.ink,
+                        )
+                    }
                     Text(
                         text = "Edition No. $doy",
                         fontSize = 22.sp,
@@ -289,7 +344,7 @@ fun HomeScreen(
             ) {
                 if (show[HomeSection.GREETING.key] != false) {
                     Text(
-                        text = ClockAndEdition.greeting(displayTime.hour),
+                        text = if (isChristmas) "Merry Christmas" else ClockAndEdition.greeting(displayTime.hour),
                         fontFamily = HalftoneTypography.Literata,
                         fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Light,
@@ -469,15 +524,22 @@ fun HomeScreen(
                                 val colorK = palette.processColor(baseIdx + 3)
                                 val hiColor = palette.processColor(baseIdx + 1)
 
+                                val recentId = "recent_$idx"
                                 HalftoneFocusable(
                                     onClick = { onOpenApp(entry.name) },
                                     accentColor = hiColor,
                                     cornerRadius = 20.dp,
                                     tinted = true,
                                     motionMode = motionMode,
-                                    onFocusChanged = { if (it) scrollToTopIfNeeded() },
+                                    onFocusChanged = {
+                                        if (it) {
+                                            scrollToTopIfNeeded()
+                                            emitFocusSparkle(recentId)
+                                        }
+                                    },
                                     modifier = Modifier
                                         .width(316.dp)
+                                        .onGloballyPositioned { recordCardLedge(recentId, it) }
                                         .then(
                                             if (firstRowHasFocusTarget && idx == 0) {
                                                 Modifier.focusRequester(firstFocusRequester)
@@ -497,6 +559,7 @@ fun HomeScreen(
                                             colorA = colorA,
                                             colorB = colorB,
                                             colorK = colorK,
+                                            isChristmas = isChristmas,
                                         )
                                         Text(
                                             text = if (entry.t > 0L) {
@@ -541,6 +604,7 @@ fun HomeScreen(
                                 it.packageName == settings.added.firstOrNull { a -> a.name == name }?.id
                             } ?: resolveStarterEntry(name, installedApps)
 
+                            val appLedgeId = "app_$index"
                             AppTileButton(
                                 name = name,
                                 starterIconKey = IconHalftone.starterIconKey(name),
@@ -551,6 +615,7 @@ fun HomeScreen(
                                 isMoving = movingTile == name,
                                 motionMode = motionMode,
                                 modifier = Modifier
+                                    .onGloballyPositioned { recordCardLedge(appLedgeId, it) }
                                     .then(
                                         if (!firstRowHasFocusTarget && index == 0) {
                                             Modifier.focusRequester(firstFocusRequester)
@@ -563,7 +628,12 @@ fun HomeScreen(
                                 onStartMove = { onStartMove(name) },
                                 onMoveStep = { dir -> onMoveStep(name, dir) },
                                 onEndMove = { hide -> onEndMove(name, hide) },
-                                onFocusChanged = { if (it) scrollToTopIfNeeded() },
+                                onFocusChanged = {
+                                    if (it) {
+                                        scrollToTopIfNeeded()
+                                        emitFocusSparkle(appLedgeId)
+                                    }
+                                },
                             )
                         }
 
@@ -574,9 +644,15 @@ fun HomeScreen(
                                 cornerRadius = 22.dp,
                                 tinted = false,
                                 motionMode = motionMode,
-                                onFocusChanged = { if (it) scrollToTopIfNeeded() },
+                                onFocusChanged = {
+                                    if (it) {
+                                        scrollToTopIfNeeded()
+                                        emitFocusSparkle("settings_tile")
+                                    }
+                                },
                                 modifier = Modifier
                                     .size(width = 148.dp, height = 114.dp)
+                                    .onGloballyPositioned { recordCardLedge("settings_tile", it) }
                                     .then(
                                         if (!firstRowHasFocusTarget && visibleApps.isEmpty()) {
                                             Modifier.focusRequester(firstFocusRequester)
@@ -677,6 +753,15 @@ fun HomeScreen(
             }
         }
         }
+        }
+
+        if (isChristmas) {
+            ChristmasHomeEffectsOverlay(
+                engine = elfEngine,
+                ledgesProvider = { cardLedgesMap.values.toList() },
+                motionMode = motionMode,
+            )
+        }
     }
 }
 
@@ -690,6 +775,7 @@ private fun WeatherCard(
     showForecast: Boolean,
 ) {
     val palette = LocalHalftonePalette.current
+    val isChristmas = palette.themeId == HalftoneThemes.CHRISTMAS.id
     val data = weatherState.cache?.data
     val status = WeatherModel.weatherStatus(
         cache = weatherState.cache,
@@ -698,16 +784,17 @@ private fun WeatherCard(
         h24 = h24,
     )
 
-    Column(
-        modifier = Modifier
-            .width(580.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(palette.card)
-            .border(2.dp, palette.rule, RoundedCornerShape(28.dp))
-            .padding(20.dp)
-            .testTag("weather_card"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    Box(modifier = Modifier.width(580.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(palette.card)
+                .border(2.dp, palette.rule, RoundedCornerShape(28.dp))
+                .padding(20.dp)
+                .testTag("weather_card"),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -835,6 +922,16 @@ private fun WeatherCard(
                     }
                 }
             }
+        }
+        }
+
+        if (isChristmas) {
+            WeatherSnowdriftTrim(
+                palette = palette,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-24).dp, y = (-5).dp),
+            )
         }
     }
 }
@@ -1073,6 +1170,7 @@ private fun PosterArtwork(
     colorA: Color,
     colorB: Color,
     colorK: Color,
+    isChristmas: Boolean = false,
 ) {
     val palette = LocalHalftonePalette.current
     val bg = Color(colorMix(colorA.toArgb(), palette.paper.toArgb(), 0.30f))
@@ -1086,65 +1184,142 @@ private fun PosterArtwork(
             .background(bg),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            when (variant % 4) {
-                0 -> {
-                    // Circle top-right + bottom ink band
-                    drawCircle(
-                        color = colorB,
-                        radius = 64.dp.toPx(),
-                        center = Offset(size.width - 34.dp.toPx() - 64.dp.toPx(), 12.dp.toPx() + 64.dp.toPx()),
-                    )
-                    drawRect(
-                        color = colorK,
-                        topLeft = Offset(0f, size.height - 56.dp.toPx()),
-                        size = Size(size.width, 56.dp.toPx()),
-                    )
+            if (isChristmas) {
+                when (variant % 4) {
+                    0 -> {
+                        // Wrapped Christmas gift box with golden bow
+                        val bx = size.width - 120.dp.toPx()
+                        val by = 24.dp.toPx()
+                        val bw = 96.dp.toPx()
+                        val bh = 74.dp.toPx()
+                        drawRoundRect(
+                            color = colorB.copy(alpha = 0.88f),
+                            topLeft = Offset(bx, by),
+                            size = Size(bw, bh),
+                            cornerRadius = CornerRadius(8.dp.toPx()),
+                        )
+                        drawRect(palette.paper.copy(alpha = 0.92f), Offset(bx + bw * 0.44f, by), Size(12.dp.toPx(), bh))
+                        drawRect(palette.paper.copy(alpha = 0.92f), Offset(bx, by + bh * 0.42f), Size(bw, 12.dp.toPx()))
+                        val bow = Path().apply {
+                            val cx = bx + bw * 0.5f
+                            moveTo(cx, by)
+                            cubicTo(cx - 14.dp.toPx(), by - 18.dp.toPx(), cx - 30.dp.toPx(), by - 8.dp.toPx(), cx - 14.dp.toPx(), by)
+                            moveTo(cx, by)
+                            cubicTo(cx + 14.dp.toPx(), by - 18.dp.toPx(), cx + 30.dp.toPx(), by - 8.dp.toPx(), cx + 14.dp.toPx(), by)
+                        }
+                        drawPath(bow, color = palette.c3, style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round))
+                        drawCircle(palette.c3.copy(alpha = 0.72f), 3.5.dp.toPx(), Offset(52.dp.toPx(), 28.dp.toPx()))
+                        drawCircle(colorB.copy(alpha = 0.6f), 2.5.dp.toPx(), Offset(114.dp.toPx(), 42.dp.toPx()))
+                    }
+                    1 -> {
+                        // Decorated winter pine with golden star & baubles
+                        val cx = size.width - 80.dp.toPx()
+                        val tree1 = Path().apply {
+                            moveTo(cx, 18.dp.toPx())
+                            lineTo(cx - 33.dp.toPx(), 88.dp.toPx())
+                            lineTo(cx + 33.dp.toPx(), 88.dp.toPx())
+                            close()
+                        }
+                        val tree2 = Path().apply {
+                            moveTo(cx + 40.dp.toPx(), 34.dp.toPx())
+                            lineTo(cx + 14.dp.toPx(), 92.dp.toPx())
+                            lineTo(cx + 66.dp.toPx(), 92.dp.toPx())
+                            close()
+                        }
+                        drawPath(tree1, palette.c2.copy(alpha = 0.88f))
+                        drawPath(tree2, palette.c4.copy(alpha = 0.75f))
+                        drawCircle(palette.c3, 6.dp.toPx(), Offset(cx, 15.dp.toPx()))
+                        drawCircle(palette.c1, 4.dp.toPx(), Offset(cx - 9.dp.toPx(), 52.dp.toPx()))
+                        drawCircle(palette.c3, 4.dp.toPx(), Offset(cx + 8.dp.toPx(), 64.dp.toPx()))
+                        drawCircle(palette.c3, 3.5.dp.toPx(), Offset(cx - 12.dp.toPx(), 74.dp.toPx()))
+                        drawRect(palette.paper.copy(alpha = 0.58f), Offset(0f, 88.dp.toPx()), Size(size.width, 24.dp.toPx()))
+                    }
+                    2 -> {
+                        // Hanging ornament & pine wreath
+                        val ox = size.width - 104.dp.toPx()
+                        drawLine(palette.ink.copy(alpha = 0.45f), Offset(ox, 0f), Offset(ox, 30.dp.toPx()), strokeWidth = 1.8.dp.toPx())
+                        drawCircle(palette.c1.copy(alpha = 0.88f), 22.dp.toPx(), Offset(ox, 52.dp.toPx()))
+                        val band = Path().apply {
+                            moveTo(ox - 18.dp.toPx(), 52.dp.toPx())
+                            quadraticTo(ox, 42.dp.toPx(), ox + 18.dp.toPx(), 52.dp.toPx())
+                        }
+                        drawPath(band, palette.c3, style = Stroke(3.dp.toPx()))
+                        val wx = size.width - 46.dp.toPx()
+                        drawCircle(palette.c2.copy(alpha = 0.85f), 24.dp.toPx(), Offset(wx, 54.dp.toPx()), style = Stroke(9.dp.toPx()))
+                        drawCircle(palette.c1, 4.5.dp.toPx(), Offset(wx, 30.dp.toPx()))
+                        drawCircle(palette.c3, 3.dp.toPx(), Offset(wx + 18.dp.toPx(), 46.dp.toPx()))
+                        drawCircle(palette.c1, 3.dp.toPx(), Offset(wx - 16.dp.toPx(), 64.dp.toPx()))
+                    }
+                    else -> {
+                        // Festive candy-cane & holly diagonal stripes
+                        rotate(degrees = -18f, pivot = Offset(size.width * 0.5f, size.height * 0.5f)) {
+                            drawRect(palette.c1.copy(alpha = 0.82f), Offset(-50.dp.toPx(), 24.dp.toPx()), Size(480.dp.toPx(), 28.dp.toPx()))
+                            drawRect(palette.c2.copy(alpha = 0.82f), Offset(-40.dp.toPx(), 64.dp.toPx()), Size(480.dp.toPx(), 28.dp.toPx()))
+                            drawRect(palette.c3.copy(alpha = 0.78f), Offset(-20.dp.toPx(), 102.dp.toPx()), Size(480.dp.toPx(), 18.dp.toPx()))
+                        }
+                    }
                 }
-                1 -> {
-                    // Two diagonal -18 deg stripes
-                    rotate(degrees = -18f, pivot = Offset(size.width * 0.5f, size.height * 0.5f)) {
-                        drawRect(
+            } else {
+                when (variant % 4) {
+                    0 -> {
+                        // Circle top-right + bottom ink band
+                        drawCircle(
                             color = colorB,
-                            topLeft = Offset(-50.dp.toPx(), 26.dp.toPx()),
-                            size = Size(480.dp.toPx(), 66.dp.toPx()),
+                            radius = 64.dp.toPx(),
+                            center = Offset(size.width - 34.dp.toPx() - 64.dp.toPx(), 12.dp.toPx() + 64.dp.toPx()),
                         )
                         drawRect(
                             color = colorK,
-                            topLeft = Offset(-20.dp.toPx(), 102.dp.toPx()),
-                            size = Size(480.dp.toPx(), 46.dp.toPx()),
+                            topLeft = Offset(0f, size.height - 56.dp.toPx()),
+                            size = Size(size.width, 56.dp.toPx()),
                         )
                     }
-                }
-                2 -> {
-                    // Two overlapping large circles
-                    drawCircle(
-                        color = colorB,
-                        radius = 112.dp.toPx(),
-                        center = Offset((-52f + 112f).dp.toPx(), (44f + 112f).dp.toPx()),
-                    )
-                    drawCircle(
-                        color = colorK,
-                        radius = 68.dp.toPx(),
-                        center = Offset((186f + 68f).dp.toPx(), (-36f + 68f).dp.toPx()),
-                    )
-                }
-                else -> {
-                    // Three staggered circles
-                    drawCircle(
-                        color = colorB,
-                        radius = 42.dp.toPx(),
-                        center = Offset((32f + 42f).dp.toPx(), (16f + 42f).dp.toPx()),
-                    )
-                    drawCircle(
-                        color = colorK,
-                        radius = 42.dp.toPx(),
-                        center = Offset((116f + 42f).dp.toPx(), (52f + 42f).dp.toPx()),
-                    )
-                    drawCircle(
-                        color = colorB,
-                        radius = 42.dp.toPx(),
-                        center = Offset((200f + 42f).dp.toPx(), (16f + 42f).dp.toPx()),
-                    )
+                    1 -> {
+                        // Two diagonal -18 deg stripes
+                        rotate(degrees = -18f, pivot = Offset(size.width * 0.5f, size.height * 0.5f)) {
+                            drawRect(
+                                color = colorB,
+                                topLeft = Offset(-50.dp.toPx(), 26.dp.toPx()),
+                                size = Size(480.dp.toPx(), 66.dp.toPx()),
+                            )
+                            drawRect(
+                                color = colorK,
+                                topLeft = Offset(-20.dp.toPx(), 102.dp.toPx()),
+                                size = Size(480.dp.toPx(), 46.dp.toPx()),
+                            )
+                        }
+                    }
+                    2 -> {
+                        // Two overlapping large circles
+                        drawCircle(
+                            color = colorB,
+                            radius = 112.dp.toPx(),
+                            center = Offset((-52f + 112f).dp.toPx(), (44f + 112f).dp.toPx()),
+                        )
+                        drawCircle(
+                            color = colorK,
+                            radius = 68.dp.toPx(),
+                            center = Offset((186f + 68f).dp.toPx(), (-36f + 68f).dp.toPx()),
+                        )
+                    }
+                    else -> {
+                        // Three staggered circles
+                        drawCircle(
+                            color = colorB,
+                            radius = 42.dp.toPx(),
+                            center = Offset((32f + 42f).dp.toPx(), (16f + 42f).dp.toPx()),
+                        )
+                        drawCircle(
+                            color = colorK,
+                            radius = 42.dp.toPx(),
+                            center = Offset((116f + 42f).dp.toPx(), (52f + 42f).dp.toPx()),
+                        )
+                        drawCircle(
+                            color = colorB,
+                            radius = 42.dp.toPx(),
+                            center = Offset((200f + 42f).dp.toPx(), (16f + 42f).dp.toPx()),
+                        )
+                    }
                 }
             }
 

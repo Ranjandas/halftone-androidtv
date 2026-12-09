@@ -18,13 +18,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import io.github.ranjandas.halftone.core.FallMotion
+import io.github.ranjandas.halftone.core.HalftoneThemes
 import io.github.ranjandas.halftone.core.MotionMode
 import io.github.ranjandas.halftone.ui.theme.LocalHalftonePalette
 import kotlinx.coroutines.delay
 
 /**
  * Full-bleed paper + halftone ink wallpaper.
- * Uses AGSL RuntimeShader on Android 13+ (API 33+) and Hardware Canvas on Android 8–12 (API 26–32).
+ * Uses AGSL RuntimeShader on Android 13+ (API 33+) and Hardware Canvas on Android 8–12 (API 26–32),
+ * plus a dedicated seasonal Compose Canvas layer for the Christmas theme.
  * Supports gentle 900ms out-and-in ink crossfade when weather conditions turn.
  */
 @Composable
@@ -68,11 +70,13 @@ fun HalftoneWallpaper(
         }
     }
 
-    val animateLoop = displayedState.motionMode != MotionMode.STILL || displayedState.fallMotion != FallMotion.NONE
-    LaunchedEffect(animateLoop, displayedState.motionMode, displayedState.fallMotion) {
+    val isChristmas = displayedState.theme.id == HalftoneThemes.CHRISTMAS.id
+    val effectiveMotion = HalftoneThemes.resolveEffectiveMotionMode(displayedState.theme.id, displayedState.motionMode)
+    val animateLoop = effectiveMotion != MotionMode.STILL || (!isChristmas && displayedState.fallMotion != FallMotion.NONE)
+    LaunchedEffect(animateLoop, effectiveMotion, displayedState.fallMotion, isChristmas) {
         if (!animateLoop) return@LaunchedEffect
         val startNanos = withFrameNanos { it }
-        if (displayedState.motionMode == MotionMode.EINK && displayedState.fallMotion == FallMotion.NONE) {
+        if (effectiveMotion == MotionMode.EINK && displayedState.fallMotion == FallMotion.NONE) {
             var lastStep = -1
             while (true) {
                 val sec = ((System.nanoTime() - startNanos) / 1_000_000_000.0).toFloat()
@@ -84,7 +88,7 @@ fun HalftoneWallpaper(
                 delay(500L)
             }
         } else {
-            val minFrameDeltaNs = if (displayedState.fallMotion != FallMotion.NONE) 0L else 32_000_000L
+            val minFrameDeltaNs = if (!isChristmas && displayedState.fallMotion != FallMotion.NONE) 0L else 32_000_000L
             var lastUpdateNanos = startNanos
             while (true) {
                 withFrameNanos { frameNanos ->
@@ -95,6 +99,17 @@ fun HalftoneWallpaper(
                 }
             }
         }
+    }
+
+    if (isChristmas) {
+        ChristmasWallpaperLayer(
+            motionMode = effectiveMotion,
+            palette = palette,
+            elapsedSecProvider = { elapsedSec },
+            inkAlphaProvider = { inkAlpha.value },
+            modifier = modifier,
+        )
+        return
     }
 
     val kind = rendererOverride ?: WallpaperRendererKind.forSdk()

@@ -11,7 +11,7 @@ A calm, colour e-paper style launcher for Android TV and Google TV, rewritten na
 
 ## Highlights
 
-- **GPU halftone wallpaper:** Native AGSL `RuntimeShader` (Android 13+ / API 33+) with automatic hardware Canvas shader fallback (Android 8.0–12 / API 26–32), across 6 static themes, solar **Follows the day**, and 8 patterns including animated **Weather** conditions.
+- **GPU halftone wallpaper:** Native AGSL `RuntimeShader` (Android 13+ / API 33+) with automatic hardware Canvas shader fallback (Android 8.0–12 / API 26–32), across 8 themes (including pure grayscale **E-Ink** and an animated seasonal **Christmas** theme), solar **Follows the day**, and 8 patterns including animated **Weather** conditions.
 - **Live weather & calendar:** Open-Meteo primary forecasts with keyless MET Norway fallback, place search or IP auto-detection, offline caching, and private iCal (`.ics` / `webcal://`) next-event line.
 - **Profiles, Kids PIN & OLED care:** Up to 6 family profiles, Kids mode & 4-digit Kids PIN, sub-pixel shift, idle Ambient mode, gentle wind-down warmth, break reminder, and a native Android TV `DreamService` screensaver.
 - **True Home launcher & TV inputs:** Registers `CATEGORY_HOME` + `CATEGORY_LEANBACK_HOME` and switches connected HDMI/tuner inputs via `TvInputManager` (auto-hides inputs on streaming sticks).
@@ -20,12 +20,12 @@ A calm, colour e-paper style launcher for Android TV and Google TV, rewritten na
 
 ## Sideload via ADB
 
-Download `Halftone-AndroidTV-v0.4.3.apk` from [GitHub Releases](https://github.com/Ranjandas/halftone-androidtv/releases) and install on an Android TV / Google TV device with Wireless debugging (or port `5555`) enabled:
+Download `Halftone-AndroidTV-v0.5.0.apk` from [GitHub Releases](https://github.com/Ranjandas/halftone-androidtv/releases) and install on an Android TV / Google TV device with Wireless debugging (or port `5555`) enabled:
 
 ```sh
 adb pair <TV_IP>:<PAIRING_PORT>   # once for Wireless debugging
 adb connect <TV_IP>:<DEBUG_PORT>
-adb install -r Halftone-AndroidTV-v0.4.3.apk
+adb install -r Halftone-AndroidTV-v0.5.0.apk
 adb shell am start -n io.github.ranjandas.halftone/.MainActivity
 ```
 
