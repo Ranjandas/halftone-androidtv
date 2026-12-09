@@ -702,45 +702,61 @@ fun HomeScreen(
                         }
 
                         item(key = "__settings__") {
-                            HalftoneFocusable(
-                                onClick = onOpenSettings,
-                                accentColor = palette.accent,
-                                cornerRadius = 22.dp,
-                                tinted = false,
-                                motionMode = motionMode,
-                                onFocusChanged = {
-                                    if (it) {
-                                        scrollToTopIfNeeded()
-                                        emitFocusSparkle("settings_tile")
-                                    }
-                                },
-                                modifier = Modifier
-                                    .size(width = 148.dp, height = 114.dp)
-                                    .onGloballyPositioned { recordCardLedge("settings_tile", it) }
-                                    .focusRequester(settingsFocusRequester)
-                                    .then(
-                                        if (!firstRowHasFocusTarget && visibleApps.isEmpty()) {
-                                            Modifier.focusRequester(firstFocusRequester)
-                                        } else {
-                                            Modifier
-                                        },
-                                    )
-                                    .testTag("settings_tile"),
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(20.dp),
                             ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                if (visibleApps.isNotEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(2.dp)
+                                            .height(74.dp)
+                                            .background(palette.rule),
+                                    )
+                                }
+                                HalftoneFocusable(
+                                    onClick = onOpenSettings,
+                                    accentColor = palette.accent,
+                                    cornerRadius = 22.dp,
+                                    tinted = false,
+                                    motionMode = motionMode,
+                                    onFocusChanged = {
+                                        if (it) {
+                                            scrollToTopIfNeeded()
+                                            emitFocusSparkle("settings_tile")
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .size(width = 184.dp, height = 114.dp)
+                                        .onGloballyPositioned { recordCardLedge("settings_tile", it) }
+                                        .focusRequester(settingsFocusRequester)
+                                        .then(
+                                            if (!firstRowHasFocusTarget && visibleApps.isEmpty()) {
+                                                Modifier.focusRequester(firstFocusRequester)
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
+                                        .testTag("settings_tile"),
                                 ) {
-                                    HalftoneVectorIcon(
-                                        key = "gear",
-                                        tint = rememberTileIconColor(palette.accent),
-                                        modifier = Modifier.size(36.dp),
-                                    )
-                                    Text(
-                                        text = "Settings",
-                                        fontSize = 22.sp,
-                                        color = palette.ink,
-                                    )
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp),
+                                    ) {
+                                        HalftoneVectorIcon(
+                                            key = "gear",
+                                            tint = rememberTileIconColor(palette.accent),
+                                            modifier = Modifier.size(36.dp),
+                                        )
+                                        Text(
+                                            text = "Home settings",
+                                            fontSize = 20.sp,
+                                            color = palette.ink,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1102,8 +1118,16 @@ private fun AppTileButton(
                 iconPrinter = iconPrinter,
                 iconTint = iconTint,
             )
+            val displayLabel = if (
+                name.equals("Settings", ignoreCase = true) &&
+                (appEntry?.packageName == "com.android.tv.settings" || appEntry?.packageName == "com.android.settings")
+            ) {
+                "TV settings"
+            } else {
+                name
+            }
             Text(
-                text = name,
+                text = displayLabel,
                 fontSize = 22.sp,
                 color = palette.ink,
                 maxLines = 1,
