@@ -293,24 +293,27 @@ internal fun ChristmasHomeEffectsOverlay(
     engine: ChristmasElfEngine,
     ledgesProvider: () -> List<ElfLedge>,
     motionMode: MotionMode,
+    pauseAnimation: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalHalftonePalette.current
     val isStill = motionMode == MotionMode.STILL
     var elapsedSec by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(isStill) {
+    LaunchedEffect(isStill, pauseAnimation) {
         if (isStill) {
             engine.syncLedges(ledgesProvider())
             return@LaunchedEffect
         }
+        if (pauseAnimation) return@LaunchedEffect
+        val baseElapsedSec = elapsedSec
         val startNanos = withFrameNanos { it }
         var lastNanos = startNanos
         while (true) {
             val nowNanos = System.nanoTime()
             val dt = ((nowNanos - lastNanos) / 1_000_000_000.0).toFloat().coerceIn(0.001f, 0.06f)
             lastNanos = nowNanos
-            elapsedSec = ((nowNanos - startNanos) / 1_000_000_000.0).toFloat()
+            elapsedSec = baseElapsedSec + ((nowNanos - startNanos) / 1_000_000_000.0).toFloat()
             engine.step(dt, ledgesProvider(), isStill = false, goldColor = palette.c3)
             delay(33L)
         }

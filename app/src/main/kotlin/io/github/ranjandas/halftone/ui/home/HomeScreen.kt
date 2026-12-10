@@ -135,6 +135,7 @@ fun HomeScreen(
     initialFocusToken: Int,
     focusTarget: HomeFocusTarget = HomeFocusTarget.DEFAULT,
     showFooterHint: Boolean = true,
+    pauseAnimation: Boolean = false,
     onOpenApp: (String) -> Unit,
     onOpenInput: (TvInputItem) -> Unit = {},
     onStartMove: (String) -> Unit,
@@ -858,6 +859,7 @@ fun HomeScreen(
                 engine = elfEngine,
                 ledgesProvider = { cardLedgesMap.values.toList() },
                 motionMode = motionMode,
+                pauseAnimation = pauseAnimation,
             )
         }
     }

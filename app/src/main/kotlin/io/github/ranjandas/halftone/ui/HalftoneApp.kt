@@ -609,9 +609,29 @@ fun HalftoneApp(
         homeFocusToken++
     }
 
+    var navPauseUntilMs by remember { mutableLongStateOf(0L) }
+    var pauseBackgroundAnimation by remember { mutableStateOf(false) }
+    LaunchedEffect(navPauseUntilMs) {
+        if (navPauseUntilMs <= 0L) return@LaunchedEffect
+        pauseBackgroundAnimation = true
+        val remaining = (navPauseUntilMs - System.currentTimeMillis()).coerceAtLeast(0L)
+        if (remaining > 0L) delay(remaining)
+        pauseBackgroundAnimation = false
+    }
+
     TvStageLayout(
         palette = palette,
         modifier = Modifier.onPreviewKeyEvent { ev ->
+            if (ev.type == KeyEventType.KeyDown && (
+                    ev.key == Key.DirectionLeft ||
+                        ev.key == Key.DirectionRight ||
+                        ev.key == Key.DirectionUp ||
+                        ev.key == Key.DirectionDown
+                    )
+            ) {
+                // #90: Freeze background wallpaper & elf ticks while focus animation + row scroll settle.
+                navPauseUntilMs = System.currentTimeMillis() + 400L
+            }
             if (ev.type != KeyEventType.KeyDown || ev.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent false
             lastInteractionMs = System.currentTimeMillis()
             if (activeLayer == ActiveLayer.AMBIENT) {
@@ -694,6 +714,7 @@ fun HalftoneApp(
         HalftoneWallpaper(
             state = wallpaperState,
             weatherFadeNonce = weatherFadeNonce,
+            pauseAnimation = pauseBackgroundAnimation,
             rendererOverride = rendererOverride,
         )
 
@@ -718,6 +739,7 @@ fun HalftoneApp(
             initialFocusToken = homeFocusToken,
             focusTarget = homeFocusTarget,
             showFooterHint = activeLayer == ActiveLayer.HOME,
+            pauseAnimation = pauseBackgroundAnimation,
             onOpenApp = { name ->
                 val target = appRepository.resolveAppEntry(name, settings.added, installedApps)
                 if (target == null) {

@@ -203,6 +203,7 @@ fun HalftoneFocusable(
 
     val interactionSource = remember { MutableInteractionSource() }
     val dotPaint = remember { AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG) }
+    val clipRoundRectPath = remember { Path() }
 
     Box(
         modifier = modifier
@@ -262,8 +263,9 @@ fun HalftoneFocusable(
 
                 // Halftone dot matrix inside focused control (cached 1-cell repeating BitmapShader)
                 if (focused) {
-                    val clip = Path().apply { addRoundRect(baseRoundRect) }
-                    clipPath(clip, ClipOp.Intersect) {
+                    clipRoundRectPath.reset()
+                    clipRoundRectPath.addRoundRect(baseRoundRect)
+                    clipPath(clipRoundRectPath, ClipOp.Intersect) {
                         dotPaint.shader = HalftoneDotShaderCache.dotMatrixShader(
                             stepPx = FOCUSED_DOT_STEP_DP.dp.toPx(),
                             dotRadiusPx = FOCUSED_DOT_RADIUS_DP.dp.toPx(),

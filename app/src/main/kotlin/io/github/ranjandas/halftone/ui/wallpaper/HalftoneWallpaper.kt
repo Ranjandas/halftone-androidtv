@@ -34,6 +34,7 @@ fun HalftoneWallpaper(
     state: WallpaperState,
     modifier: Modifier = Modifier,
     weatherFadeNonce: Int = 0,
+    pauseAnimation: Boolean = false,
     rendererOverride: WallpaperRendererKind? = null,
 ) {
     val palette = LocalHalftonePalette.current
@@ -72,14 +73,15 @@ fun HalftoneWallpaper(
 
     val isChristmas = displayedState.theme.id == HalftoneThemes.CHRISTMAS.id
     val effectiveMotion = HalftoneThemes.resolveEffectiveMotionMode(displayedState.theme.id, displayedState.motionMode)
-    val animateLoop = effectiveMotion != MotionMode.STILL || (!isChristmas && displayedState.fallMotion != FallMotion.NONE)
+    val animateLoop = !pauseAnimation && (effectiveMotion != MotionMode.STILL || (!isChristmas && displayedState.fallMotion != FallMotion.NONE))
     LaunchedEffect(animateLoop, effectiveMotion, displayedState.fallMotion, isChristmas) {
         if (!animateLoop) return@LaunchedEffect
+        val baseElapsedSec = elapsedSec
         val startNanos = withFrameNanos { it }
         if (effectiveMotion == MotionMode.EINK && displayedState.fallMotion == FallMotion.NONE) {
             var lastStep = -1
             while (true) {
-                val sec = ((System.nanoTime() - startNanos) / 1_000_000_000.0).toFloat()
+                val sec = baseElapsedSec + ((System.nanoTime() - startNanos) / 1_000_000_000.0).toFloat()
                 val step = (sec / 8f).toInt()
                 if (step != lastStep) {
                     lastStep = step
@@ -88,9 +90,9 @@ fun HalftoneWallpaper(
                 delay(500L)
             }
         } else {
-            // Pace wallpaper animation cleanly at ~30 fps without waking Choreographer on every 60 Hz vsync (#59).
+            // Pace wallpaper animation cleanly at ~30 fps without waking Choreographer on every 60 Hz vsync (#59, #90).
             while (true) {
-                elapsedSec = ((System.nanoTime() - startNanos) / 1_000_000_000.0).toFloat()
+                elapsedSec = baseElapsedSec + ((System.nanoTime() - startNanos) / 1_000_000_000.0).toFloat()
                 delay(33L)
             }
         }

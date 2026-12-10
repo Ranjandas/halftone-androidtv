@@ -1,6 +1,7 @@
 package io.github.ranjandas.halftone.ui.wallpaper
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -10,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -17,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import io.github.ranjandas.halftone.core.MotionMode
 import io.github.ranjandas.halftone.core.colorMix
@@ -277,53 +280,57 @@ fun ChristmasWallpaperLayer(
         }
     }
 
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val sx = size.width / 1920f
-        val sy = size.height / 1080f
-        val sec = if (isStill) 0f else elapsedSecProvider()
-        val inkAlpha = inkAlphaProvider().coerceIn(0f, 1f)
-
-        // Base snowy parchment paper
-        drawRect(color = palette.paper)
-        if (inkAlpha <= 0.01f) return@Canvas
-
-        scale(scaleX = sx, scaleY = sy, pivot = Offset.Zero) {
-            val hollyRed = palette.c1
-            val pineGreen = palette.c2
-            val warmGold = palette.c3
-            val winterSlate = palette.c4
-            val cinnamon = palette.c5
-
-            // 1. Soft winter sky glow (warm candlelight by day, starry midnight navy at night)
-            drawRect(
-                brush = skyBrush,
-                size = Size(1920f, 1080f),
-                alpha = inkAlpha,
-            )
-            if (palette.isDark) {
-                for (i in 0 until 24) {
-                    val sxPos = ((i * 239 + 83) % 1840) + 40f
-                    val syPos = ((i * 131 + 47) % 520) + 30f
-                    val tw = 0.35f + 0.55f * (0.5f + 0.5f * sin(sec * 1.8f + i * 1.3f))
-                    drawCircle(
-                        color = warmGold.copy(alpha = tw * 0.55f * inkAlpha),
-                        radius = if (i % 3 == 0) 2.6f else 1.7f,
-                        center = Offset(sxPos, syPos),
-                    )
-                }
+    Box(modifier = modifier.fillMaxSize()) {
+        // #90: Hardware-cached static backdrop layer — redraws ONLY when palette or size changes.
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+        ) {
+            val sx = size.width / 1920f
+            val sy = size.height / 1080f
+            drawRect(color = palette.paper)
+            scale(scaleX = sx, scaleY = sy, pivot = Offset.Zero) {
+                drawRect(brush = skyBrush, size = Size(1920f, 1080f))
+                drawPath(geo.fairyWirePath, color = palette.ink.copy(alpha = 0.22f), style = Stroke(width = 1.6f))
+                drawStaticWinterHorizon(geo = geo, palette = palette)
             }
+        }
 
-            // 2. Twinkling warm fairy lights along upper bezel
-            drawFairyLights(geo = geo, sec = sec, isStill = isStill, palette = palette, inkAlpha = inkAlpha)
+        // Dynamic layer: only moving/twinkling sprites redraw per animation tick.
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val sx = size.width / 1920f
+            val sy = size.height / 1080f
+            val sec = if (isStill) 0f else elapsedSecProvider()
+            val inkAlpha = inkAlphaProvider().coerceIn(0f, 1f)
+            if (inkAlpha <= 0.01f) return@Canvas
 
-            // 3. Soft snowy lower-right horizon + cozy cottage + snowman + pines + wrapped gift boxes
-            drawWinterHorizon(
-                geo = geo,
-                sec = sec,
-                isStill = isStill,
-                palette = palette,
-                inkAlpha = inkAlpha,
-            )
+            scale(scaleX = sx, scaleY = sy, pivot = Offset.Zero) {
+                val hollyRed = palette.c1
+                val pineGreen = palette.c2
+                val warmGold = palette.c3
+                val winterSlate = palette.c4
+                val cinnamon = palette.c5
+
+                // 1. Twinkling night stars
+                if (palette.isDark) {
+                    for (i in 0 until 24) {
+                        val sxPos = ((i * 239 + 83) % 1840) + 40f
+                        val syPos = ((i * 131 + 47) % 520) + 30f
+                        val tw = 0.35f + 0.55f * (0.5f + 0.5f * sin(sec * 1.8f + i * 1.3f))
+                        drawCircle(
+                            color = warmGold.copy(alpha = tw * 0.55f * inkAlpha),
+                            radius = if (i % 3 == 0) 2.6f else 1.7f,
+                            center = Offset(sxPos, syPos),
+                        )
+                    }
+                }
+
+                // 2. Twinkling warm fairy light bulbs along upper bezel
+                drawFairyLightBulbs(geo = geo, sec = sec, isStill = isStill, palette = palette, inkAlpha = inkAlpha)
+
+                // 3. Rising cottage chimney smoke puffs
+                drawChimneySmoke(sec = sec, isStill = isStill, palette = palette, inkAlpha = inkAlpha)
 
             // 4. Occasional shooting Christmas star across the open sky (every 18s)
             if (!isStill) {
@@ -438,6 +445,7 @@ fun ChristmasWallpaperLayer(
             // Suppress unused warning on hollyRed / cinnamon if referenced via palette helpers
             if (hollyRed.alpha < 0f && cinnamon.alpha < 0f) return@scale
         }
+        }
     }
 }
 
@@ -473,16 +481,13 @@ private fun clockAvoidanceAlpha(pos: Offset, halfW: Float, halfH: Float): Float 
     return 0.18f + 0.82f * t
 }
 
-private fun DrawScope.drawFairyLights(
+private fun DrawScope.drawFairyLightBulbs(
     geo: ChristmasStaticGeometry,
     sec: Float,
     isStill: Boolean,
     palette: HalftoneColors,
     inkAlpha: Float,
 ) {
-    val wireColor = palette.ink.copy(alpha = 0.22f * inkAlpha)
-    drawPath(geo.fairyWirePath, color = wireColor, style = Stroke(width = 1.6f))
-
     val bulbs = geo.fairyBulbs
     for (idx in bulbs.indices) {
         val pos = bulbs[idx]
@@ -512,25 +517,63 @@ private fun DrawScope.drawFairyLights(
     }
 }
 
-private fun DrawScope.drawWinterHorizon(
+private fun DrawScope.drawStaticWinterHorizon(
     geo: ChristmasStaticGeometry,
+    palette: HalftoneColors,
+) {
+    drawPath(geo.hill1Path, color = palette.c4.copy(alpha = 0.09f))
+    drawPath(geo.hill2Path, color = palette.c2.copy(alpha = 0.08f))
+
+    // Cozy cottage with warm glowing windows
+    val cx = 1468f
+    val cBaseY = 992f
+    val bodyCol = Color(colorMix(palette.c5.toArgb(), palette.ink.toArgb(), 0.55f))
+    drawRect(
+        color = bodyCol.copy(alpha = 0.24f),
+        topLeft = Offset(cx + 62f, cBaseY - 82f),
+        size = Size(14f, 30f),
+    )
+    drawRect(
+        color = bodyCol.copy(alpha = 0.22f),
+        topLeft = Offset(cx, cBaseY - 46f),
+        size = Size(92f, 46f),
+    )
+    drawPath(geo.cottageRoofPath, color = bodyCol.copy(alpha = 0.22f))
+    drawRect(color = palette.c3.copy(alpha = 0.52f), topLeft = Offset(cx + 16f, cBaseY - 32f), size = Size(16f, 16f))
+    drawRect(color = palette.c3.copy(alpha = 0.52f), topLeft = Offset(cx + 56f, cBaseY - 32f), size = Size(16f, 16f))
+
+    // Layered winter pine trees (cached paths)
+    drawCachedPineTree(geo.pine1Path, 1785f, 968f, 192f, 94f, palette.c2, 0.24f)
+    drawCachedPineTree(geo.pine2Path, 1692f, 986f, 148f, 76f, palette.c2, 0.19f)
+    drawCachedPineTree(geo.pine3Path, 1860f, 996f, 122f, 64f, palette.c4, 0.16f)
+    drawCachedPineTree(geo.pine4Path, 1590f, 1006f, 108f, 58f, palette.c2, 0.15f)
+
+    // Snowman with holly red scarf & top hat
+    val smX = 1624f
+    val smY = 998f
+    drawCircle(color = Color.White.copy(alpha = 0.34f), radius = 18f, center = Offset(smX, smY - 18f))
+    drawCircle(color = palette.ink.copy(alpha = 0.28f), radius = 18f, center = Offset(smX, smY - 18f), style = Stroke(1.6f))
+    drawCircle(color = Color.White.copy(alpha = 0.34f), radius = 12.5f, center = Offset(smX, smY - 44f))
+    drawCircle(color = palette.ink.copy(alpha = 0.28f), radius = 12.5f, center = Offset(smX, smY - 44f), style = Stroke(1.6f))
+    drawRect(color = palette.c1.copy(alpha = 0.45f), topLeft = Offset(smX - 12f, smY - 34f), size = Size(24f, 5f))
+    drawRect(color = palette.c1.copy(alpha = 0.45f), topLeft = Offset(smX + 5f, smY - 34f), size = Size(5f, 14f))
+    drawRect(color = palette.ink.copy(alpha = 0.32f), topLeft = Offset(smX - 12f, smY - 56f), size = Size(24f, 3f))
+    drawRect(color = palette.ink.copy(alpha = 0.32f), topLeft = Offset(smX - 8f, smY - 69f), size = Size(16f, 13f))
+
+    // Wrapped gift boxes tucked beneath the pines
+    drawGiftBox(1664f, 956f, 44f, 34f, palette.c1, palette.c3, 0.30f)
+    drawGiftBox(1716f, 964f, 34f, 28f, palette.c3, palette.c1, 0.28f)
+    drawGiftBox(1758f, 958f, 40f, 32f, palette.c2, palette.c3, 0.28f)
+}
+
+private fun DrawScope.drawChimneySmoke(
     sec: Float,
     isStill: Boolean,
     palette: HalftoneColors,
     inkAlpha: Float,
 ) {
-    drawPath(geo.hill1Path, color = palette.c4.copy(alpha = 0.09f * inkAlpha))
-    drawPath(geo.hill2Path, color = palette.c2.copy(alpha = 0.08f * inkAlpha))
-
-    // Cozy cottage with warm glowing windows & rising chimney smoke
     val cx = 1468f
     val cBaseY = 992f
-    val bodyCol = Color(colorMix(palette.c5.toArgb(), palette.ink.toArgb(), 0.55f))
-    drawRect(
-        color = bodyCol.copy(alpha = 0.24f * inkAlpha),
-        topLeft = Offset(cx + 62f, cBaseY - 82f),
-        size = Size(14f, 30f),
-    )
     for (i in 0 until 4) {
         val p = if (isStill) i * 0.25f else ((sec * 0.22f + i * 0.25f) % 1f)
         val sx = cx + 69f + sin((p * 6f + i).toDouble()).toFloat() * 10f + p * 16f
@@ -541,37 +584,6 @@ private fun DrawScope.drawWinterHorizon(
             center = Offset(sx, sy),
         )
     }
-    drawRect(
-        color = bodyCol.copy(alpha = 0.22f * inkAlpha),
-        topLeft = Offset(cx, cBaseY - 46f),
-        size = Size(92f, 46f),
-    )
-    drawPath(geo.cottageRoofPath, color = bodyCol.copy(alpha = 0.22f * inkAlpha))
-    drawRect(color = palette.c3.copy(alpha = 0.52f * inkAlpha), topLeft = Offset(cx + 16f, cBaseY - 32f), size = Size(16f, 16f))
-    drawRect(color = palette.c3.copy(alpha = 0.52f * inkAlpha), topLeft = Offset(cx + 56f, cBaseY - 32f), size = Size(16f, 16f))
-
-    // Layered winter pine trees (cached paths)
-    drawCachedPineTree(geo.pine1Path, 1785f, 968f, 192f, 94f, palette.c2, 0.24f * inkAlpha)
-    drawCachedPineTree(geo.pine2Path, 1692f, 986f, 148f, 76f, palette.c2, 0.19f * inkAlpha)
-    drawCachedPineTree(geo.pine3Path, 1860f, 996f, 122f, 64f, palette.c4, 0.16f * inkAlpha)
-    drawCachedPineTree(geo.pine4Path, 1590f, 1006f, 108f, 58f, palette.c2, 0.15f * inkAlpha)
-
-    // Snowman with holly red scarf & top hat
-    val smX = 1624f
-    val smY = 998f
-    drawCircle(color = Color.White.copy(alpha = 0.34f * inkAlpha), radius = 18f, center = Offset(smX, smY - 18f))
-    drawCircle(color = palette.ink.copy(alpha = 0.28f * inkAlpha), radius = 18f, center = Offset(smX, smY - 18f), style = Stroke(1.6f))
-    drawCircle(color = Color.White.copy(alpha = 0.34f * inkAlpha), radius = 12.5f, center = Offset(smX, smY - 44f))
-    drawCircle(color = palette.ink.copy(alpha = 0.28f * inkAlpha), radius = 12.5f, center = Offset(smX, smY - 44f), style = Stroke(1.6f))
-    drawRect(color = palette.c1.copy(alpha = 0.45f * inkAlpha), topLeft = Offset(smX - 12f, smY - 34f), size = Size(24f, 5f))
-    drawRect(color = palette.c1.copy(alpha = 0.45f * inkAlpha), topLeft = Offset(smX + 5f, smY - 34f), size = Size(5f, 14f))
-    drawRect(color = palette.ink.copy(alpha = 0.32f * inkAlpha), topLeft = Offset(smX - 12f, smY - 56f), size = Size(24f, 3f))
-    drawRect(color = palette.ink.copy(alpha = 0.32f * inkAlpha), topLeft = Offset(smX - 8f, smY - 69f), size = Size(16f, 13f))
-
-    // Wrapped gift boxes tucked beneath the pines
-    drawGiftBox(1664f, 956f, 44f, 34f, palette.c1, palette.c3, 0.30f * inkAlpha)
-    drawGiftBox(1716f, 964f, 34f, 28f, palette.c3, palette.c1, 0.28f * inkAlpha)
-    drawGiftBox(1758f, 958f, 40f, 32f, palette.c2, palette.c3, 0.28f * inkAlpha)
 }
 
 private fun DrawScope.drawCachedPineTree(
