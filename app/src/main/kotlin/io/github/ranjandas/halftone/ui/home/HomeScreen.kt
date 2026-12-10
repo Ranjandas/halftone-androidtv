@@ -289,10 +289,11 @@ fun HomeScreen(
                         translationX = pixelShiftOffset.first.dp.toPx()
                         translationY = pixelShiftOffset.second.dp.toPx()
                     }
-                    .padding(start = 104.dp, end = 104.dp, top = 28.dp, bottom = 24.dp),
+                    .padding(top = 28.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(
+                    modifier = Modifier.padding(horizontal = 104.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
         // 1. Morning edition header
@@ -566,7 +567,9 @@ fun HomeScreen(
                         text = if (rowMode == RowMode.PINNED) "Pinned" else "Recent apps",
                         fontSize = 26.sp,
                         color = palette.soft,
-                        modifier = Modifier.testTag("first_row_heading"),
+                        modifier = Modifier
+                            .padding(horizontal = 104.dp)
+                            .testTag("first_row_heading"),
                     )
 
                     if (firstRowApps.isEmpty()) {
@@ -579,13 +582,14 @@ fun HomeScreen(
                             fontSize = 26.sp,
                             color = palette.soft,
                             modifier = Modifier
-                                .padding(vertical = 8.dp)
+                                .padding(horizontal = 104.dp, vertical = 8.dp)
                                 .testTag("first_row_empty"),
                         )
                     } else {
                         LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(24.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(start = 104.dp, end = 124.dp, top = 14.dp, bottom = 18.dp),
                         ) {
                             itemsIndexed(firstRowApps, key = { _, item -> item.name }) { idx, entry ->
                                 val starterIdx = IconHalftone.STARTER_NAMES.indexOf(entry.name)
@@ -659,11 +663,13 @@ fun HomeScreen(
                         text = "Apps",
                         fontSize = 26.sp,
                         color = palette.soft,
+                        modifier = Modifier.padding(horizontal = 104.dp),
                     )
 
                     LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(start = 104.dp, end = 124.dp, top = 14.dp, bottom = 18.dp),
                     ) {
                         itemsIndexed(visibleApps, key = { _, name -> name }) { index, name ->
                             val starterIdx = IconHalftone.STARTER_NAMES.indexOf(name)
@@ -778,11 +784,14 @@ fun HomeScreen(
                         text = "Inputs",
                         fontSize = 26.sp,
                         color = palette.soft,
-                        modifier = Modifier.testTag("inputs_heading"),
+                        modifier = Modifier
+                            .padding(horizontal = 104.dp)
+                            .testTag("inputs_heading"),
                     )
                     LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(start = 104.dp, end = 124.dp, top = 14.dp, bottom = 18.dp),
                     ) {
                         itemsIndexed(tvInputs, key = { _, item -> item.id }) { index, item ->
                             val hiColor = palette.processColor(index + 2)
