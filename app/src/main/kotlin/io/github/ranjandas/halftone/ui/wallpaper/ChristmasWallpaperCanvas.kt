@@ -47,18 +47,20 @@ private data class FlightPath(
     val dir: Float,
 )
 
+// #95: Route sleigh & angel through open sky bands (upper sky above the clock/weather
+// and open mid-sky below the clock/date) so they never obscure the clock digits.
 private val SANTA_FLIGHT_PATHS = listOf(
-    FlightPath(-280f, 660f, 2220f, 180f, -110f, 1f),
-    FlightPath(2220f, 540f, -280f, 260f, -90f, -1f),
-    FlightPath(-280f, 250f, 2220f, 620f, -80f, 1f),
-    FlightPath(-280f, 460f, 2220f, 420f, -120f, 1f),
+    FlightPath(-280f, 130f, 2220f, 125f, -35f, 1f),
+    FlightPath(2220f, 145f, -280f, 120f, -30f, -1f),
+    FlightPath(-280f, 520f, 2220f, 470f, -40f, 1f),
+    FlightPath(2220f, 495f, -280f, 525f, -35f, -1f),
 )
 
 private val ANGEL_FLIGHT_PATHS = listOf(
-    FlightPath(2060f, 260f, -140f, 660f, -70f, -1f),
-    FlightPath(-140f, 580f, 2060f, 240f, -85f, 1f),
-    FlightPath(2060f, 620f, -140f, 380f, -95f, -1f),
-    FlightPath(-140f, 360f, 2060f, 580f, -65f, 1f),
+    FlightPath(2060f, 135f, -140f, 145f, -30f, -1f),
+    FlightPath(-140f, 510f, 2060f, 460f, -45f, 1f),
+    FlightPath(2060f, 480f, -140f, 520f, -40f, -1f),
+    FlightPath(-140f, 125f, 2060f, 150f, -25f, 1f),
 )
 
 private fun buildSnowflakeSeeds(): List<SnowflakeSeed> = List(56) { i ->
@@ -372,7 +374,8 @@ fun ChristmasWallpaperLayer(
                     val p = santaPhase / 14f
                     val path = SANTA_FLIGHT_PATHS[santaRunIdx % SANTA_FLIGHT_PATHS.size]
                     val pos = evalFlightPath(path, p, sec)
-                    drawSantaSleigh(geo, pos.x, pos.y, path.dir, sec, palette, inkAlpha)
+                    val santaAlpha = inkAlpha * clockAvoidanceAlpha(pos, halfW = 190f, halfH = 42f)
+                    drawSantaSleigh(geo, pos.x, pos.y, path.dir, sec, palette, santaAlpha)
                 }
 
                 // Angel crosses every 31s (staggered, active for 13s) with frequent golden wand star sprinkles
@@ -383,7 +386,8 @@ fun ChristmasWallpaperLayer(
                     val p = angelPhase / 13f
                     val path = ANGEL_FLIGHT_PATHS[angelRunIdx % ANGEL_FLIGHT_PATHS.size]
                     val pos = evalFlightPath(path, p, sec)
-                    drawAngel(geo, pos.x, pos.y, path.dir, sec, palette, inkAlpha)
+                    val angelAlpha = inkAlpha * clockAvoidanceAlpha(pos, halfW = 60f, halfH = 48f)
+                    drawAngel(geo, pos.x, pos.y, path.dir, sec, palette, angelAlpha)
 
                     // Deterministic trailing golden star sprinkles emitted from the wand path
                     for (k in 1..14) {
@@ -391,16 +395,18 @@ fun ChristmasWallpaperLayer(
                         val prevP = (angelPhase - age) / 13f
                         if (prevP in 0f..1f) {
                             val prevPos = evalFlightPath(path, prevP, sec - age)
-                            val wx = prevPos.x + (if (path.dir < 0f) -38f else 38f)
-                            val wy = prevPos.y - 19f
+                            val wx = prevPos.x + (if (path.dir < 0f) -44f else 44f)
+                            val wy = prevPos.y - 24f
                             val driftX = sin((sec * 2f + k * 1.9f).toDouble()).toFloat() * 14f
                             val driftY = age * 28f + (k % 3) * 6f
                             val life = (1f - age / 2.1f).coerceIn(0f, 1f)
+                            val starPos = Offset(wx + driftX, wy + driftY)
+                            val starAlpha = life * 0.78f * inkAlpha * clockAvoidanceAlpha(starPos, halfW = 14f, halfH = 14f)
                             drawFourPointStar(
-                                center = Offset(wx + driftX, wy + driftY),
+                                center = starPos,
                                 radius = (4.2f + (k % 3) * 1.6f) * (0.5f + 0.5f * life),
                                 color = warmGold,
-                                alpha = life * 0.78f * inkAlpha,
+                                alpha = starAlpha,
                                 rotationDeg = sec * 90f + k * 37f,
                                 scratchPath = geo.scratchStarPath,
                             )
@@ -441,6 +447,30 @@ private fun evalFlightPath(path: FlightPath, p: Float, sec: Float): Offset {
         sin((p * PI).toDouble()).toFloat() * path.arc +
         sin((sec * 1.4f).toDouble()).toFloat() * 12f
     return Offset(x, y)
+}
+
+/**
+ * Gently dims flying sprites to <= 0.18 alpha if they ever approach the Home clock/date zone
+ * (x in 70..820, y in 165..450 in 1920x1080 stage coordinates) so digits stay crisp (#95).
+ */
+private fun clockAvoidanceAlpha(pos: Offset, halfW: Float, halfH: Float): Float {
+    val left = 70f - halfW
+    val right = 820f + halfW
+    val top = 165f - halfH
+    val bottom = 450f + halfH
+    val dx = when {
+        pos.x < left -> left - pos.x
+        pos.x > right -> pos.x - right
+        else -> 0f
+    }
+    val dy = when {
+        pos.y < top -> top - pos.y
+        pos.y > bottom -> pos.y - bottom
+        else -> 0f
+    }
+    val dist = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat()
+    val t = (dist / 80f).coerceIn(0f, 1f)
+    return 0.18f + 0.82f * t
 }
 
 private fun DrawScope.drawFairyLights(
