@@ -15,6 +15,7 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -43,6 +44,7 @@ data class ForecastData(
     val sunrise: List<String> = emptyList(),
     val sunset: List<String> = emptyList(),
     val provider: String = "Open-Meteo",
+    val utcOffsetSeconds: Int? = null,
 )
 
 @Serializable
@@ -176,6 +178,7 @@ object WeatherModel {
 
         val sunrise = (daily["sunrise"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
         val sunset = (daily["sunset"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull }.orEmpty()
+        val utcOffsetSeconds = root["utc_offset_seconds"]?.jsonPrimitive?.intOrNull
 
         return ForecastData(
             t = temp.roundToInt(),
@@ -191,7 +194,33 @@ object WeatherModel {
             sunrise = sunrise,
             sunset = sunset,
             provider = "Open-Meteo",
+            utcOffsetSeconds = utcOffsetSeconds,
         )
+    }
+
+    /**
+     * Converts [now] into the weather location's local time using Open-Meteo's [ForecastData.utcOffsetSeconds]
+     * when available, falling back to [now] in the TV's local zone (#94).
+     */
+    fun locationNow(now: ZonedDateTime, forecast: ForecastData?): ZonedDateTime {
+        val offsetSec = forecast?.utcOffsetSeconds ?: return now
+        return runCatching { now.withZoneSameInstant(ZoneOffset.ofTotalSeconds(offsetSec)) }.getOrDefault(now)
+    }
+
+    /**
+     * Determines whether it is currently daytime at the weather location without mixing
+     * the TV's time zone with the location's sunrise/sunset times (#94).
+     */
+    fun isLocationDay(now: ZonedDateTime, forecast: ForecastData?): Boolean {
+        if (forecast == null) return true
+        val offsetSec = forecast.utcOffsetSeconds ?: return forecast.isDay
+        val locNow = runCatching { now.withZoneSameInstant(ZoneOffset.ofTotalSeconds(offsetSec)) }.getOrNull()
+            ?: return forecast.isDay
+        val locDateIso = locNow.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val sun = DayPartCalculator.sunTimes(forecast.days, forecast.sunrise, forecast.sunset, locDateIso)
+            ?: return forecast.isDay
+        val locMins = locNow.hour * 60 + locNow.minute
+        return locMins in sun.riseMinutes until sun.setMinutes
     }
 
     fun parseOpenMeteoPlaces(rawJson: String): List<PlaceResult> {

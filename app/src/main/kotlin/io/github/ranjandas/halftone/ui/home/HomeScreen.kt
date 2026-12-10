@@ -528,12 +528,7 @@ fun HomeScreen(
             }
 
             if (show[HomeSection.WEATHER.key] != false) {
-                val nowMins = displayTime.hour * 60 + displayTime.minute
-                val isDay = if (sunToday != null) {
-                    nowMins in sunToday.riseMinutes until sunToday.setMinutes
-                } else {
-                    weatherState.cache?.data?.isDay ?: true
-                }
+                val isDay = WeatherModel.isLocationDay(displayTime, weatherState.cache?.data)
                 WeatherCard(
                     placeName = placeName,
                     weatherState = weatherState,
