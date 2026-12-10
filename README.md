@@ -1,24 +1,76 @@
-# Halftone for Android TV
+<p align="center">
+  <img src="site/icon.png" alt="Halftone for Android TV" width="112" />
+</p>
 
-A calm, colour e-paper style launcher for Android TV and Google TV, built natively in Kotlin and Jetpack Compose for TV. It looks like matte paper printed in soft inks, powered by a GPU-accelerated halftone wallpaper engine.
+<h1 align="center">Halftone for Android TV</h1>
 
-- **Website:** https://ranjandas.github.io/halftone-androidtv/
-- **Install guide:** https://ranjandas.github.io/halftone-androidtv/install.html
-- **User guide:** https://ranjandas.github.io/halftone-androidtv/guide.html
-- **Releases & APK downloads:** https://github.com/Ranjandas/halftone-androidtv/releases
+<p align="center">
+  <strong>A calm, colour e-paper launcher for Android TV and Google TV.</strong><br/>
+  Matte paper, soft printed inks, zero ads, and a GPU-accelerated halftone wallpaper engine — built natively in Kotlin and Jetpack Compose for TV.
+</p>
 
-## Highlights
+<p align="center">
+  <a href="https://github.com/Ranjandas/halftone-androidtv/releases"><img src="https://img.shields.io/github/v/release/Ranjandas/halftone-androidtv?include_prereleases&style=flat-square&color=b84038" alt="Latest Release" /></a>
+  <a href="https://github.com/Ranjandas/halftone-androidtv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Ranjandas/halftone-androidtv/ci.yml?style=flat-square&label=CI" alt="CI Status" /></a>
+  <img src="https://img.shields.io/badge/Android%20TV-API%2026%2B-35684e?style=flat-square" alt="Android TV API 26+" />
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Ranjandas/halftone-androidtv?style=flat-square" alt="MIT License" /></a>
+</p>
 
-- **GPU halftone wallpaper:** Native AGSL `RuntimeShader` (Android 13+ / API 33+) with automatic hardware Canvas shader fallback (Android 8.0–12 / API 26–32), across 8 themes (including pure grayscale **E-Ink** and an animated seasonal **Christmas** theme), solar **Follows the day**, and 8 patterns including animated **Weather** conditions.
-- **Live weather & calendar:** Open-Meteo primary forecasts with keyless MET Norway fallback, place search or IP auto-detection, offline caching, and private iCal (`.ics` / `webcal://`) next-event line.
-- **Profiles, Kids PIN & OLED care:** Up to 6 family profiles, Kids mode & 4-digit Kids PIN, sub-pixel shift, idle Ambient mode, gentle wind-down warmth, break reminder, and a native Android TV `DreamService` screensaver.
-- **True Home launcher & TV inputs:** Registers `CATEGORY_HOME` + `CATEGORY_LEANBACK_HOME` and switches connected HDMI/tuner inputs via `TvInputManager` (auto-hides inputs on streaming sticks).
-- **Backup & Restore:** Reads and writes `halftone-settings.json` (`kind = "halftone-settings"`) over SAF/local file, web link, or an ephemeral Wi-Fi **Phone or computer (QR)** web companion.
-- **About Halftone:** Shows exact version, version code, build date/timestamp, Git commit SHA, build type, Default Home status, display info, GPU renderer, privacy summary, and a QR code to the online user guide.
+<p align="center">
+  <a href="https://ranjandas.github.io/halftone-androidtv/">Website</a> ·
+  <a href="https://ranjandas.github.io/halftone-androidtv/install.html">Install Guide</a> ·
+  <a href="https://ranjandas.github.io/halftone-androidtv/guide.html">User Guide</a> ·
+  <a href="https://github.com/Ranjandas/halftone-androidtv/releases">Download APK</a>
+</p>
 
-## Sideload via ADB
+---
 
-Download `Halftone-AndroidTV-v0.5.5.apk` from [GitHub Releases](https://github.com/Ranjandas/halftone-androidtv/releases) and install on an Android TV / Google TV device with Wireless debugging (or port `5555`) enabled:
+## Why Halftone?
+
+Modern TV home screens have turned the living room into a billboard. **Halftone** brings back the quiet feel of printed paper and colour e-ink: a broadsheet-style masthead, a clear clock, live local weather, your apps (with optional halftone-printed icons), and nothing trying to sell you anything.
+
+## Features
+
+### Printed Palettes & GPU Halftone Engine
+- **8 curated paper themes:** **Newsprint**, **Seaglass**, **Riso**, **Kraft**, **Moss**, **Night Paper**, pure grayscale **E-Ink**, and an animated seasonal **Christmas** theme (with automatic Day Pastel & Night Navy palettes).
+- **Follows the day:** Automatically shifts palettes across morning, afternoon, evening, and night using real local sunrise/sunset times.
+- **Native GPU shaders:** Powered by an Android 13+ **AGSL `RuntimeShader`** with an automatic hardware Canvas fallback for Android 8.0–12 (API 26–32), across 8 halftone patterns including live **Weather** animations.
+- **Seasonal Christmas theme:** Gently falling snow, Santa's sleigh and gliding angel in the upper sky, warm twinkling lights, and **Pip & Holly** — two little elves who sit on your app cards, wave, and calmly wander from card to card. Includes a **Christmas for all profiles** household toggle.
+- **Motion modes:** Choose between **Flowing**, **E-Ink steps**, or **Still** (zero motion, instant transitions).
+
+### Home Screen, Apps & TV Inputs
+- **Clean editorial layout:** Broadsheet masthead with edition number, Word of the Day, sunrise/sunset, and next calendar event, paired with a large readable clock and weather card.
+- **All installed apps or curated shelf:** Toggle **Show all installed apps** to bring every installed TV app onto the home screen automatically, or curate and reorder your favourites with long-press **OK**.
+- **Halftone icon printing:** Style app icons as colour halftone prints, monochrome ink, or original full colour.
+- **True Home launcher + no-ADB Home takeover:** Registers `CATEGORY_HOME` and `CATEGORY_LEANBACK_HOME`, and includes an optional **Accessibility Home-button takeover** so users on Google TV / Android TV can make Halftone their default launcher right from TV settings — no ADB required.
+- **Connected TV inputs:** Automatically lists and switches HDMI/tuner inputs via `TvInputManager` (and hides the row on streaming sticks with no inputs).
+
+### Live Weather & Private Calendar
+- **Keyless live weather:** Uses [Open-Meteo](https://open-meteo.com/) as primary forecast provider with automatic [MET Norway](https://api.met.no/) fallback, place search or IP auto-location, offline caching, and hourly + 5-day outlooks. See [`docs/weather.md`](docs/weather.md).
+- **Private iCal agenda:** Paste any read-only `.ics` or `webcal://` URL to show your next upcoming event in the masthead.
+
+### Family Profiles, Kids PIN & OLED Care
+- **Up to 6 profiles:** Individual themes, app order, visibility, and icon styles per person, with an optional **"Who's watching?"** launch picker.
+- **Kids mode & 4-digit PIN:** Lock Settings and adult profiles behind a D-pad-friendly 4-digit PIN.
+- **OLED burn-in protection:** Periodic sub-pixel shift, idle **Ambient** mode, gentle quiet-hours warmth, watching-time break nudge, and a native Android TV **`DreamService`** system screensaver.
+
+### Backup, Restore & About
+- **Portable JSON backups:** Export and import `halftone-settings.json` (`kind = "halftone-settings"`) via local storage/SAF, a web URL, or an ephemeral local Wi-Fi **QR code web companion** from your phone or laptop.
+- **Transparent About screen:** Displays version, version code, UTC build date/timestamp, Git commit SHA, build type, Default Home status, display metrics, active GPU renderer, privacy summary, and a QR code to the User Guide.
+
+---
+
+## Installation
+
+### Option 1: Install directly on your TV (no computer needed)
+1. Download the latest `Halftone-AndroidTV-v*.apk` from [GitHub Releases](https://github.com/Ranjandas/halftone-androidtv/releases) using a TV file manager or Downloader app.
+2. Allow installing unknown apps when prompted and install Halftone.
+3. Open Halftone → **Home settings** → **Default launcher** to enable the built-in **Home button takeover** (via Android Accessibility) or set Halftone as your default Home app.
+
+See the full step-by-step [Install Guide](https://ranjandas.github.io/halftone-androidtv/install.html).
+
+### Option 2: Sideload via ADB
+Enable **Developer options → Wireless debugging** (or Network debugging) on your Android TV / Google TV device:
 
 ```sh
 adb pair <TV_IP>:<PAIRING_PORT>   # once for Wireless debugging
@@ -27,21 +79,62 @@ adb install -r Halftone-AndroidTV-v0.5.5.apk
 adb shell am start -n io.github.ranjandas.halftone/.MainActivity
 ```
 
+---
+
+## Privacy
+
+Halftone has **zero analytics, zero telemetry, zero ads, and zero accounts**.
+- All settings, profiles, and PINs stay on your TV in Android DataStore.
+- The only outbound network requests are the ones you opt into: weather forecasts (Open-Meteo / MET Norway), optional place geocoding, and your optional `.ics` calendar URL.
+- The QR Backup companion runs strictly on your local Wi-Fi network and shuts down immediately when you close the overlay.
+
+---
+
 ## Architecture
 
-- `:halftone-core`: Pure JVM Kotlin library containing themes, day-part math, weather/calendar/TV-input parsing, profiles/PIN logic, settings diffing/migrations/backups, OLED pixel-shift math, and halftone icon darkness calculation.
-- `:app`: Native Android TV launcher (`minSdk 26`, `targetSdk 35`) built with Jetpack Compose for TV, AGSL + hardware Canvas shaders, DataStore persistence, native `DreamService` screensaver, ephemeral `LanBackupServer`, and bundled SIL OFL typefaces (Literata & Figtree).
+| Module | Purpose |
+| --- | --- |
+| `:halftone-core` | Pure JVM Kotlin library: themes & palettes, solar day-part math, weather/iCal/TV-input models, profiles & PIN rules, settings diffing/migrations/backups, OLED pixel-shift math, and halftone icon darkness calculation. |
+| `:app` | Native Android TV launcher (`minSdk 26`, `targetSdk 35`) in Jetpack Compose for TV: AGSL & Canvas wallpaper renderers, DataStore persistence, Accessibility Home-button takeover service, native `DreamService` screensaver, ephemeral `LanBackupServer`, and bundled SIL OFL typefaces (Literata & Figtree). |
+| `site/` | Static documentation website, install guide, and user guide deployed automatically to GitHub Pages. |
 
-## Build, Test & Release
+---
+
+## Building, Testing & Production Signing
+
+### Local Development & Tests
 
 ```sh
-# Unit tests, Compose UI tests, Android lint, and debug APK
+# Run JVM core tests, Compose Robolectric UI tests, Android Lint, and build debug APK
 ./gradlew :halftone-core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
-
-# Release APK (locally with debug key fallback, or configure KEYSTORE_FILE/KEY_ALIAS/KEYSTORE_PASSWORD/KEY_PASSWORD)
-HALFTONE_ALLOW_DEBUG_SIGN=true ./gradlew :app:assembleRelease
 ```
 
-Tagged `v*` pushes run `.github/workflows/release.yml` automatically. Configure GitHub repository secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` to sign tagged release APKs with a permanent release certificate.
+### Production Release Builds & Signing Keys
 
-Halftone is MIT-licensed, open-source software and is not affiliated with Google or Android TV.
+Every production APK must be signed with the **same release keystore** so users can upgrade in place (`v0.5.5` → `v0.6.0` → `v1.0.0`) without uninstalling and losing their settings.
+
+1. **Generate a permanent keystore (once, locally — never commit it):**
+   ```sh
+   keytool -genkeypair -v \
+     -keystore halftone-release.keystore \
+     -alias halftone \
+     -keyalg RSA -keysize 2048 -validity 10000
+   ```
+2. **Build a signed release APK locally:**
+   ```sh
+   KEYSTORE_FILE=/path/to/halftone-release.keystore \
+   KEYSTORE_PASSWORD=... \
+   KEY_ALIAS=halftone \
+   KEY_PASSWORD=... \
+   ./gradlew :app:assembleRelease
+   ```
+   *(For quick local release testing without a production keystore, pass `HALFTONE_ALLOW_DEBUG_SIGN=true ./gradlew :app:assembleRelease`.)*
+3. **Automated GitHub Releases:** Add `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` under **GitHub → Settings → Secrets and variables → Actions**. Pushing a matching `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) to verify `version.properties`, run tests, sign the release APK, and publish it to GitHub Releases.
+
+Full signing & release checklist: [`docs/releasing.md`](docs/releasing.md).
+
+---
+
+## License
+
+Halftone is open-source software licensed under the [MIT License](LICENSE). It is an independent project and is not affiliated with Google or Android TV.
