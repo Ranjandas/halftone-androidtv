@@ -191,27 +191,33 @@ private class ChristmasStaticGeometry {
         close()
     }
 
+    // #91: Upright gliding angel with flared bell gown and raised 3-scallop feathered wings
     val angelBackWingPath: Path = Path().apply {
-        moveTo(-6f, -10f)
-        cubicTo(-24f, -32f, -46f, -24f, -40f, -6f)
-        cubicTo(-30f, 0f, -16f, -2f, -6f, -6f)
+        moveTo(-4f, -14f)
+        cubicTo(-16f, -38f, -38f, -40f, -40f, -24f)
+        quadraticTo(-33f, -20f, -35f, -14f)
+        quadraticTo(-27f, -12f, -28f, -6f)
+        quadraticTo(-18f, -6f, -4f, -9f)
         close()
     }
     val angelGownPath: Path = Path().apply {
-        moveTo(2f, -10f)
-        cubicTo(-10f, 0f, -26f, 12f, -38f, 16f)
-        quadraticTo(-14f, 24f, 8f, 12f)
-        quadraticTo(14f, 2f, 8f, -10f)
+        moveTo(-4f, -15f)
+        lineTo(8f, -15f)
+        cubicTo(11f, -2f, 15f, 14f, 16f, 28f)
+        quadraticTo(-2f, 34f, -20f, 30f)
+        cubicTo(-14f, 14f, -9f, -1f, -4f, -15f)
         close()
     }
     val angelSashPath: Path = Path().apply {
-        moveTo(-4f, 0f)
-        quadraticTo(4f, 3f, 10f, 0f)
+        moveTo(-7f, -2f)
+        quadraticTo(2f, 2f, 10f, -2f)
     }
     val angelFrontWingPath: Path = Path().apply {
-        moveTo(-3f, -6f)
-        cubicTo(-23f, -24f, -45f, -14f, -35f, 4f)
-        cubicTo(-23f, 8f, -11f, 4f, -3f, -1f)
+        moveTo(-2f, -11f)
+        cubicTo(-15f, -32f, -35f, -31f, -36f, -16f)
+        quadraticTo(-29f, -13f, -30f, -7f)
+        quadraticTo(-22f, -5f, -22f, 1f)
+        quadraticTo(-13f, 0f, -2f, -5f)
         close()
     }
 
@@ -668,60 +674,86 @@ private fun DrawScope.drawAngel(
     palette: HalftoneColors,
     inkAlpha: Float,
 ): Offset {
-    val wingFlapDeg = sin((sec * 4.2f).toDouble()).toFloat() * 14f
+    // Gentle gliding sway rather than rapid bird flapping (#91)
+    val wingSwayDeg = sin((sec * 1.8f).toDouble()).toFloat() * 4.5f
     val gold = palette.c3
-    val robe = Color(0xFFFFFAF0)
-    val robeStroke = Color(colorMix(gold.toArgb(), palette.ink.toArgb(), 0.55f))
+    val robe = Color(0xFFFCEFE4)
+    val robeStroke = Color(colorMix(gold.toArgb(), palette.ink.toArgb(), 0.58f))
+    val skin = Color(0xFFF4D1B0)
 
     translate(left = x, top = y) {
         scale(scaleX = if (dir < 0f) -1f else 1f, scaleY = 1f, pivot = Offset.Zero) {
             // Soft golden aura (layered circles, zero Brush allocation)
-            val auraCenter = Offset(4f, -6f)
-            drawCircle(color = gold.copy(alpha = 0.08f * inkAlpha), radius = 58f, center = auraCenter)
-            drawCircle(color = gold.copy(alpha = 0.13f * inkAlpha), radius = 34f, center = auraCenter)
+            val auraCenter = Offset(0f, -6f)
+            drawCircle(color = gold.copy(alpha = 0.08f * inkAlpha), radius = 62f, center = auraCenter)
+            drawCircle(color = gold.copy(alpha = 0.13f * inkAlpha), radius = 36f, center = auraCenter)
 
-            // Back wing
-            rotate(degrees = -20f + wingFlapDeg, pivot = Offset(-6f, -10f)) {
-                drawPath(geo.angelBackWingPath, color = robe.copy(alpha = 0.58f * inkAlpha))
-                drawPath(geo.angelBackWingPath, color = gold.copy(alpha = 0.55f * inkAlpha), style = Stroke(1.6f))
+            // Raised scalloped back wing
+            rotate(degrees = -6f + wingSwayDeg, pivot = Offset(-4f, -14f)) {
+                drawPath(geo.angelBackWingPath, color = Color(0xFFFFFAF2).copy(alpha = 0.72f * inkAlpha))
+                drawPath(geo.angelBackWingPath, color = gold.copy(alpha = 0.70f * inkAlpha), style = Stroke(1.8f))
             }
 
-            // Flowing graceful gown
-            drawPath(geo.angelGownPath, color = robe.copy(alpha = 0.68f * inkAlpha))
-            drawPath(geo.angelGownPath, color = robeStroke.copy(alpha = 0.45f * inkAlpha), style = Stroke(1.6f))
-
-            // Golden sash + head + curls + glowing halo
-            drawPath(geo.angelSashPath, color = gold.copy(alpha = 0.62f * inkAlpha), style = Stroke(2.4f, cap = StrokeCap.Round))
-            drawCircle(color = Color(0xFFF3D7BC).copy(alpha = 0.72f * inkAlpha), radius = 7f, center = Offset(6f, -18f))
-            drawCircle(color = gold.copy(alpha = 0.55f * inkAlpha), radius = 5.5f, center = Offset(2f, -20f))
+            // Golden halo slightly behind the head
             drawOval(
-                color = gold.copy(alpha = 0.78f * inkAlpha),
-                topLeft = Offset(-4.5f, -32.2f),
-                size = Size(19f, 6.4f),
-                style = Stroke(2.4f),
+                color = gold.copy(alpha = 0.88f * inkAlpha),
+                topLeft = Offset(-8.5f, -41f),
+                size = Size(21f, 6.5f),
+                style = Stroke(2.6f),
             )
 
-            // Front wing
-            rotate(degrees = -9f - wingFlapDeg, pivot = Offset(-3f, -6f)) {
-                drawPath(geo.angelFrontWingPath, color = robe.copy(alpha = 0.70f * inkAlpha))
-                drawPath(geo.angelFrontWingPath, color = gold.copy(alpha = 0.65f * inkAlpha), style = Stroke(1.6f))
+            // Flowing golden hair behind/framing the head
+            drawCircle(color = gold.copy(alpha = 0.80f * inkAlpha), radius = 9.2f, center = Offset(-2.5f, -24.5f))
+            drawCircle(color = gold.copy(alpha = 0.75f * inkAlpha), radius = 6.5f, center = Offset(-7.5f, -18.5f))
+
+            // Upright flared gown with clear contrast outline & golden sash
+            drawPath(geo.angelGownPath, color = robe.copy(alpha = 0.88f * inkAlpha))
+            drawPath(geo.angelGownPath, color = robeStroke.copy(alpha = 0.62f * inkAlpha), style = Stroke(2.0f))
+            drawPath(geo.angelSashPath, color = gold.copy(alpha = 0.78f * inkAlpha), style = Stroke(2.6f, cap = StrokeCap.Round))
+
+            // Larger, clear skin-tone head & face
+            drawCircle(color = skin.copy(alpha = 0.92f * inkAlpha), radius = 9.2f, center = Offset(3f, -24.5f))
+            drawCircle(color = robeStroke.copy(alpha = 0.42f * inkAlpha), radius = 9.2f, center = Offset(3f, -24.5f), style = Stroke(1.3f))
+            drawCircle(color = palette.ink.copy(alpha = 0.65f * inkAlpha), radius = 1.2f, center = Offset(7.2f, -25.2f))
+
+            // Raised scalloped front wing
+            rotate(degrees = 2f - wingSwayDeg, pivot = Offset(-2f, -11f)) {
+                drawPath(geo.angelFrontWingPath, color = Color(0xFFFFFAF2).copy(alpha = 0.84f * inkAlpha))
+                drawPath(geo.angelFrontWingPath, color = gold.copy(alpha = 0.76f * inkAlpha), style = Stroke(1.8f))
             }
+
+            // Outstretched sleeve, arm, and hand holding the golden magic wand
+            drawLine(
+                color = robe.copy(alpha = 0.90f * inkAlpha),
+                start = Offset(5f, -11f),
+                end = Offset(22f, -14.5f),
+                strokeWidth = 6.2f,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = robeStroke.copy(alpha = 0.50f * inkAlpha),
+                start = Offset(5f, -11f),
+                end = Offset(22f, -14.5f),
+                strokeWidth = 1.4f,
+                cap = StrokeCap.Round,
+            )
+            drawCircle(color = skin.copy(alpha = 0.92f * inkAlpha), radius = 3.2f, center = Offset(24f, -15f))
 
             // Golden magic wand + glowing star tip
             drawLine(
-                color = gold.copy(alpha = 0.85f * inkAlpha),
-                start = Offset(12f, -8f),
-                end = Offset(36f, -18f),
+                color = gold.copy(alpha = 0.90f * inkAlpha),
+                start = Offset(24f, -15f),
+                end = Offset(42f, -23f),
                 strokeWidth = 2.6f,
                 cap = StrokeCap.Round,
             )
-            val tip = Offset(38f, -19f)
-            drawCircle(color = gold.copy(alpha = 0.22f * inkAlpha), radius = 17f, center = tip)
-            drawCircle(color = gold.copy(alpha = 0.42f * inkAlpha), radius = 10f, center = tip)
-            drawFivePointStar(tip, 8.5f, gold, 0.92f * inkAlpha, geo.scratchStarPath)
+            val tip = Offset(44f, -24f)
+            drawCircle(color = gold.copy(alpha = 0.24f * inkAlpha), radius = 17f, center = tip)
+            drawCircle(color = gold.copy(alpha = 0.46f * inkAlpha), radius = 10f, center = tip)
+            drawFivePointStar(tip, 8.8f, gold, 0.94f * inkAlpha, geo.scratchStarPath)
         }
     }
-    return Offset(x + if (dir < 0f) -38f else 38f, y - 19f)
+    return Offset(x + if (dir < 0f) -44f else 44f, y - 24f)
 }
 
 internal fun DrawScope.drawFourPointStar(
