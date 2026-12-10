@@ -51,6 +51,7 @@ import io.github.ranjandas.halftone.core.Place
 import io.github.ranjandas.halftone.core.ProfileInfo
 import io.github.ranjandas.halftone.core.SettingsLogic
 import io.github.ranjandas.halftone.core.WallpaperPattern
+import io.github.ranjandas.halftone.core.WeatherModel
 import io.github.ranjandas.halftone.data.AppRepository
 import io.github.ranjandas.halftone.data.BackupRepository
 import io.github.ranjandas.halftone.data.CalendarRepository
@@ -440,20 +441,22 @@ fun HalftoneApp(
     }
 
     val wx = weatherState.cache?.data
-    val todayIso = now.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
+    val weatherNow = WeatherModel.locationNow(now, wx)
+    val todayIso = weatherNow.toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
     val sunToday = DayPartCalculator.sunTimes(wx?.days, wx?.sunrise, wx?.sunset, todayIso)
     val previewMins = previewPart?.let { DayPartCalculator.dayPartMiddle(it, sun = sunToday) }
     val displayHour = previewMins?.div(60) ?: now.hour
     val displayMinute = previewMins?.rem(60) ?: now.minute
     val displayNow = if (previewPart == null) now else now.withHour(displayHour).withMinute(displayMinute)
     val displayMins = displayHour * 60 + displayMinute
+    val weatherMins = previewMins ?: (weatherNow.hour * 60 + weatherNow.minute)
     val calendarLine = CalendarLogic.calendarLine(calendarState.cache?.events, displayNow, settings.h24)
 
-    // #61: After sunset (or before dawn), show the next Sunrise instead of today's past Sunset.
+    // #61 & #94: After sunset (or before dawn) in the weather location's timezone, show next Sunrise.
     val sunsetText = wx?.let { f ->
         val idx = f.days.indexOf(todayIso).takeIf { it >= 0 } ?: 0
-        val isAfterSunset = sunToday != null && displayMins >= sunToday.setMinutes
-        val isBeforeSunrise = sunToday != null && displayMins < sunToday.riseMinutes
+        val isAfterSunset = sunToday != null && weatherMins >= sunToday.setMinutes
+        val isBeforeSunrise = sunToday != null && weatherMins < sunToday.riseMinutes
         if (isAfterSunset || isBeforeSunrise) {
             val nextSunriseIso = if (isAfterSunset) {
                 f.sunrise.getOrNull(idx + 1) ?: f.sunrise.getOrNull(idx)
