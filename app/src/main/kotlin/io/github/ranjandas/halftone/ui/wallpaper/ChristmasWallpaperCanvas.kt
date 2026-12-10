@@ -628,12 +628,13 @@ private fun DrawScope.drawSantaSleigh(
                 drawReindeer(geo.reindeerNeckPath, rx, ry + bob, bob, darkTrim.copy(alpha = 0.38f * inkAlpha))
             }
 
-            // Rudolph's warm glowing red nose
+            // Rudolph's warm pulsing red nose at the tip of the lead reindeer's snout (#92)
             val rBob = sin((sec * 5.4f + 2.8f).toDouble()).toFloat() * 3.8f
-            val noseCenter = Offset(183f, -22f + rBob)
-            drawCircle(color = sleighRed.copy(alpha = 0.22f * inkAlpha), radius = 10f, center = noseCenter)
-            drawCircle(color = sleighRed.copy(alpha = 0.44f * inkAlpha), radius = 5.8f, center = noseCenter)
-            drawCircle(color = sleighRed.copy(alpha = 0.85f * inkAlpha), radius = 2.8f, center = noseCenter)
+            val nosePulse = 0.72f + 0.28f * (0.5f + 0.5f * sin((sec * 3.2f).toDouble()).toFloat())
+            val noseCenter = Offset(189.5f, -25.5f + rBob)
+            drawCircle(color = sleighRed.copy(alpha = 0.18f * nosePulse * inkAlpha), radius = 7.2f, center = noseCenter)
+            drawCircle(color = sleighRed.copy(alpha = 0.42f * nosePulse * inkAlpha), radius = 4.2f, center = noseCenter)
+            drawCircle(color = sleighRed.copy(alpha = 0.92f * nosePulse * inkAlpha), radius = 2.4f, center = noseCenter)
         }
     }
 }
@@ -642,9 +643,14 @@ private fun DrawScope.drawReindeer(neckPath: Path, x: Float, y: Float, bob: Floa
     translate(left = x, top = y) {
         drawOval(color = color, topLeft = Offset(-13.5f, -6.5f), size = Size(27f, 13f))
         drawPath(neckPath, color = color)
-        drawLine(color, Offset(17f, -14f), Offset(15f, -23f), strokeWidth = 1.6f, cap = StrokeCap.Round)
-        drawLine(color, Offset(16f, -18f), Offset(20f, -21f), strokeWidth = 1.6f, cap = StrokeCap.Round)
-        drawLine(color, Offset(16f, -19f), Offset(12f, -21f), strokeWidth = 1.6f, cap = StrokeCap.Round)
+        // Forward-pointing head and snout (#92)
+        rotate(degrees = 8f, pivot = Offset(19f, -14.5f)) {
+            drawOval(color = color, topLeft = Offset(16f, -18f), size = Size(13.5f, 7.2f))
+        }
+        // Antlers rising from the back of the head
+        drawLine(color, Offset(17.5f, -17f), Offset(14.5f, -26f), strokeWidth = 1.6f, cap = StrokeCap.Round)
+        drawLine(color, Offset(16f, -21f), Offset(19.5f, -24f), strokeWidth = 1.5f, cap = StrokeCap.Round)
+        drawLine(color, Offset(15.5f, -22f), Offset(11.5f, -24.5f), strokeWidth = 1.5f, cap = StrokeCap.Round)
         val swing = bob * 0.7f
         drawLine(color, Offset(-8f, 4f), Offset(-16f, 13f + swing), strokeWidth = 2.2f, cap = StrokeCap.Round)
         drawLine(color, Offset(-4f, 5f), Offset(-10f, 14f - swing), strokeWidth = 2.2f, cap = StrokeCap.Round)
