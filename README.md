@@ -23,6 +23,16 @@
   <a href="https://github.com/Ranjandas/halftone-androidtv/releases">Download APK</a>
 </p>
 
+<p align="center">
+  <img src="site/media/christmas-home.jpg" alt="Halftone for Android TV — Seasonal Christmas theme" width="100%" />
+</p>
+
+| Newsprint (Daylight) | Pure Grayscale E-Ink |
+| :---: | :---: |
+| ![Newsprint theme](site/media/newsprint-home.jpg) | ![E-Ink theme](site/media/eink-theme.jpg) |
+| **Live Weather & Calendar** | **Printed Palettes & Settings** |
+| ![Weather and Calendar](site/media/weather-calendar.jpg) | ![Themes and Settings](site/media/settings-themes.jpg) |
+
 ---
 
 ## Why Halftone?
