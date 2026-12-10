@@ -75,7 +75,7 @@ Enable **Developer options → Wireless debugging** (or Network debugging) on yo
 ```sh
 adb pair <TV_IP>:<PAIRING_PORT>   # once for Wireless debugging
 adb connect <TV_IP>:<DEBUG_PORT>
-adb install -r Halftone-AndroidTV-v0.5.5.apk
+adb install -r Halftone-AndroidTV-v0.6.0.apk
 adb shell am start -n io.github.ranjandas.halftone/.MainActivity
 ```
 
@@ -100,38 +100,14 @@ Halftone has **zero analytics, zero telemetry, zero ads, and zero accounts**.
 
 ---
 
-## Building, Testing & Production Signing
-
-### Local Development & Tests
+## Building & Testing
 
 ```sh
 # Run JVM core tests, Compose Robolectric UI tests, Android Lint, and build debug APK
 ./gradlew :halftone-core:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-### Production Release Builds & Signing Keys
-
-Every production APK must be signed with the **same release keystore** so users can upgrade in place (`v0.5.5` → `v0.6.0` → `v1.0.0`) without uninstalling and losing their settings.
-
-1. **Generate a permanent keystore (once, locally — never commit it):**
-   ```sh
-   keytool -genkeypair -v \
-     -keystore halftone-release.keystore \
-     -alias halftone \
-     -keyalg RSA -keysize 2048 -validity 10000
-   ```
-2. **Build a signed release APK locally:**
-   ```sh
-   KEYSTORE_FILE=/path/to/halftone-release.keystore \
-   KEYSTORE_PASSWORD=... \
-   KEY_ALIAS=halftone \
-   KEY_PASSWORD=... \
-   ./gradlew :app:assembleRelease
-   ```
-   *(For quick local release testing without a production keystore, pass `HALFTONE_ALLOW_DEBUG_SIGN=true ./gradlew :app:assembleRelease`.)*
-3. **Automated GitHub Releases:** Add `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` under **GitHub → Settings → Secrets and variables → Actions**. Pushing a matching `v*` tag triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) to verify `version.properties`, run tests, sign the release APK, and publish it to GitHub Releases.
-
-Full signing & release checklist: [`docs/releasing.md`](docs/releasing.md).
+For maintainers cutting signed releases, see [`docs/releasing.md`](docs/releasing.md).
 
 ---
 
