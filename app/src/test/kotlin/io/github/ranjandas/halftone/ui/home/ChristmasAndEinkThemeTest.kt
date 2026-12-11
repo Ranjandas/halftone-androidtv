@@ -73,6 +73,55 @@ class ChristmasAndEinkThemeTest {
     }
 
     @Test
+    fun `ChristmasHomeEffectsOverlay animates focus star sparkles immediately even when pauseAnimation is true`() {
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.CHRISTMAS)
+        val engine = ChristmasElfEngine(Random(7))
+        val ledges = listOf(ElfLedge("app_0", 120f, 300f, 820f))
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                ChristmasHomeEffectsOverlay(
+                    engine = engine,
+                    ledgesProvider = { ledges },
+                    motionMode = MotionMode.CALM,
+                    pauseAnimation = true,
+                )
+            }
+        }
+
+        composeRule.mainClock.advanceTimeBy(32L)
+        composeRule.runOnIdle {
+            engine.emitFocusSparkles(210f, 820f, 180f, palette.c3, palette.c1)
+        }
+        assertTrue("Expected particlesActive to become true immediately", engine.particlesActive)
+        val initialY = engine.particles.first().y
+        val initialLife = engine.particles.first().life
+
+        // Advance just ~120ms (well inside the 400ms nav pause) and verify stars already moved & decayed smoothly
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(120L)
+        composeRule.waitForIdle()
+        val afterY = engine.particles.first().y
+        val afterLife = engine.particles.first().life
+        assertTrue(
+            "Expected focus sparkles to animate immediately while pauseAnimation=true (initialY=$initialY, afterY=$afterY)",
+            afterY < initialY,
+        )
+        assertTrue(
+            "Expected focus sparkles life to decay smoothly (initialLife=$initialLife, afterLife=$afterLife)",
+            afterLife < initialLife,
+        )
+
+        // Advance ~1s until all sparkles finish fading out cleanly
+        composeRule.mainClock.advanceTimeBy(1000L)
+        composeRule.waitForIdle()
+        assertTrue("Expected all focus sparkles to finish fading out", engine.particles.isEmpty())
+        assertTrue("Expected particlesActive to return to false once faded", !engine.particlesActive)
+    }
+
+    @Test
     fun `HomeScreen and HalftoneWallpaper render cleanly in Christmas theme with Merry Christmas greeting`() {
         val palette = HalftoneColors.fromTheme(HalftoneThemes.CHRISTMAS)
         val now = ZonedDateTime.of(2026, 12, 25, 9, 10, 0, 0, ZoneId.of("UTC"))
