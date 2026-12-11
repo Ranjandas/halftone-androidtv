@@ -85,7 +85,7 @@ Enable **Developer options → Wireless debugging** (or Network debugging) on yo
 ```sh
 adb pair <TV_IP>:<PAIRING_PORT>   # once for Wireless debugging
 adb connect <TV_IP>:<DEBUG_PORT>
-adb install -r Halftone-AndroidTV-v0.6.0.apk
+adb install -r Halftone-AndroidTV-v0.6.1.apk
 adb shell am start -n io.github.ranjandas.halftone/.MainActivity
 ```
 
