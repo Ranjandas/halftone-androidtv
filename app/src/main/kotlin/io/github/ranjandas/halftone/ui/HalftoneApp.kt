@@ -1,5 +1,6 @@
 package io.github.ranjandas.halftone.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -619,6 +620,66 @@ fun HalftoneApp(
         pauseBackgroundAnimation = false
     }
 
+    fun handleBackAction(): Boolean = when {
+        activeLayer == ActiveLayer.AMBIENT -> {
+            exitAmbient()
+            true
+        }
+        movingTile != null -> {
+            movingTile = null
+            true
+        }
+        activeLayer == ActiveLayer.PIN -> {
+            val backTo = pinPrompt?.returnLayer ?: ActiveLayer.HOME
+            pinPrompt = null
+            activeLayer = backTo
+            if (backTo == ActiveLayer.HOME) homeFocusToken++
+            true
+        }
+        activeLayer == ActiveLayer.TEXT_PROMPT -> {
+            textPrompt = null
+            textPromptMessage = null
+            activeLayer = ActiveLayer.SETTINGS
+            true
+        }
+        activeLayer == ActiveLayer.PLACE -> {
+            if (placeOpenedFromHome) {
+                placeOpenedFromHome = false
+                activeLayer = ActiveLayer.HOME
+                homeFocusToken++
+            } else {
+                activeLayer = ActiveLayer.SETTINGS
+            }
+            true
+        }
+        activeLayer == ActiveLayer.CALENDAR ||
+            activeLayer == ActiveLayer.ADD_APP ||
+            activeLayer == ActiveLayer.PINNED_APPS ||
+            activeLayer == ActiveLayer.BACKUP_QR -> {
+            activeLayer = ActiveLayer.SETTINGS
+            true
+        }
+        activeLayer != ActiveLayer.HOME -> {
+            activeLayer = ActiveLayer.HOME
+            homeFocusToken++
+            true
+        }
+        settings.backStartsAmbient -> {
+            enterAmbient()
+            true
+        }
+        else -> {
+            // #113: A Home launcher must never finish() on Back from Home, otherwise
+            // the stock launcher flashes through and Accessibility relaunches MainActivity.
+            true
+        }
+    }
+
+    BackHandler(enabled = true) {
+        lastInteractionMs = System.currentTimeMillis()
+        handleBackAction()
+    }
+
     TvStageLayout(
         palette = palette,
         modifier = Modifier.onPreviewKeyEvent { ev ->
@@ -659,54 +720,7 @@ fun HalftoneApp(
                         true
                     }
                 }
-                Key.Back, Key.Escape -> {
-                    when {
-                        movingTile != null -> {
-                            movingTile = null
-                            true
-                        }
-                        activeLayer == ActiveLayer.PIN -> {
-                            val backTo = pinPrompt?.returnLayer ?: ActiveLayer.HOME
-                            pinPrompt = null
-                            activeLayer = backTo
-                            if (backTo == ActiveLayer.HOME) homeFocusToken++
-                            true
-                        }
-                        activeLayer == ActiveLayer.TEXT_PROMPT -> {
-                            textPrompt = null
-                            textPromptMessage = null
-                            activeLayer = ActiveLayer.SETTINGS
-                            true
-                        }
-                        activeLayer == ActiveLayer.PLACE -> {
-                            if (placeOpenedFromHome) {
-                                placeOpenedFromHome = false
-                                activeLayer = ActiveLayer.HOME
-                                homeFocusToken++
-                            } else {
-                                activeLayer = ActiveLayer.SETTINGS
-                            }
-                            true
-                        }
-                        activeLayer == ActiveLayer.CALENDAR ||
-                            activeLayer == ActiveLayer.ADD_APP ||
-                            activeLayer == ActiveLayer.PINNED_APPS ||
-                            activeLayer == ActiveLayer.BACKUP_QR -> {
-                            activeLayer = ActiveLayer.SETTINGS
-                            true
-                        }
-                        activeLayer != ActiveLayer.HOME -> {
-                            activeLayer = ActiveLayer.HOME
-                            homeFocusToken++
-                            true
-                        }
-                        settings.backStartsAmbient -> {
-                            enterAmbient()
-                            true
-                        }
-                        else -> false
-                    }
-                }
+                Key.Back, Key.Escape -> handleBackAction()
                 else -> false
             }
         },

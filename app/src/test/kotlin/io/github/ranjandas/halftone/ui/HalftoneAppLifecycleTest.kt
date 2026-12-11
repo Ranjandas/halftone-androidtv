@@ -108,4 +108,77 @@ class HalftoneAppLifecycleTest {
         composeRule.onNodeWithTag("settings_tile").assertExists()
         composeRule.onNodeWithText("Apps").assertExists()
     }
+
+    @Test
+    fun `pressing Back on Home with backStartsAmbient disabled is consumed and never finishes Activity`() = runTest {
+        val context: Context = ApplicationProvider.getApplicationContext()
+        val settingsRepo = SettingsRepository(
+            PreferenceDataStoreFactory.create(
+                scope = backgroundScope,
+                produceFile = { tempFolder.newFile("settings_back.preferences_pb") },
+            ),
+        )
+        settingsRepo.updateStore {
+            HalftoneStore(data = mapOf("you" to ProfileSettingsPatch(motion = "still", backStartsAmbient = false)))
+        }
+        val fakeHttp = object : WeatherHttpClient {
+            override suspend fun getText(url: String, headers: Map<String, String>): String = "{}"
+        }
+        val weatherRepo = WeatherRepository(
+            dataStore = PreferenceDataStoreFactory.create(
+                scope = backgroundScope,
+                produceFile = { tempFolder.newFile("weather_back.preferences_pb") },
+            ),
+            httpClient = fakeHttp,
+        )
+        val calendarRepo = CalendarRepository(
+            dataStore = PreferenceDataStoreFactory.create(
+                scope = backgroundScope,
+                produceFile = { tempFolder.newFile("calendar_back.preferences_pb") },
+            ),
+            httpClient = fakeHttp,
+        )
+        val appRepo = AppRepository(context)
+        val tvInputRepo = TvInputRepository(context)
+        val backupRepo = BackupRepository(context, httpClient = fakeHttp)
+        var fallbackFinishCalled = false
+        val backDispatcher = androidx.activity.OnBackPressedDispatcher {
+            fallbackFinishCalled = true
+        }
+        val backOwner = object : androidx.activity.OnBackPressedDispatcherOwner {
+            val registry = LifecycleRegistry.createUnsafe(this).apply {
+                currentState = Lifecycle.State.RESUMED
+            }
+            override val lifecycle: Lifecycle get() = registry
+            override val onBackPressedDispatcher: androidx.activity.OnBackPressedDispatcher get() = backDispatcher
+        }
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            CompositionLocalProvider(
+                androidx.activity.compose.LocalOnBackPressedDispatcherOwner provides backOwner,
+            ) {
+                HalftoneApp(
+                    settingsRepository = settingsRepo,
+                    appRepository = appRepo,
+                    weatherRepository = weatherRepo,
+                    calendarRepository = calendarRepo,
+                    tvInputRepository = tvInputRepo,
+                    backupRepository = backupRepo,
+                    rendererOverride = WallpaperRendererKind.HARDWARE_CANVAS,
+                )
+            }
+        }
+
+        composeRule.mainClock.advanceTimeBy(500L)
+        composeRule.runOnIdle {
+            backDispatcher.onBackPressed()
+        }
+        composeRule.mainClock.advanceTimeBy(200L)
+        org.junit.Assert.assertFalse(
+            "Expected Back on Home to be consumed without invoking Activity fallback finish()",
+            fallbackFinishCalled,
+        )
+        composeRule.onNodeWithTag("settings_tile").assertExists()
+    }
 }
