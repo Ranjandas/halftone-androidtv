@@ -60,6 +60,7 @@ import io.github.ranjandas.halftone.data.DeviceInfoProvider
 import io.github.ranjandas.halftone.data.LanBackupServer
 import io.github.ranjandas.halftone.data.SettingsRepository
 import io.github.ranjandas.halftone.data.TvInputRepository
+import io.github.ranjandas.halftone.data.WatchSessionTracker
 import io.github.ranjandas.halftone.data.WeatherRepository
 import androidx.compose.foundation.rememberScrollState
 import io.github.ranjandas.halftone.home.HomeTakeoverPreferences
@@ -255,14 +256,23 @@ fun HalftoneApp(
         }
     }
 
+    val watchSessionTracker = remember(context) { WatchSessionTracker(context) }
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
-    var sessionStartMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var lastTickMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var sessionStartElapsedMs by remember(watchSessionTracker) {
+        mutableLongStateOf(watchSessionTracker.syncAndGetStartElapsedMs())
+    }
     var lastInteractionMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastMinute by remember { mutableIntStateOf(now.minute) }
     var ambientNudge by remember { mutableStateOf(SettingsLogic.ambientNudge()) }
     var shiftStep by remember { mutableIntStateOf(0) }
     val pixelShiftOffset = if (settings.shift) SettingsLogic.pixelShift(shiftStep) else 0 to 0
+
+    DisposableEffect(watchSessionTracker) {
+        val unregister = watchSessionTracker.registerScreenReceiver { updatedStart ->
+            sessionStartElapsedMs = updatedStart
+        }
+        onDispose { unregister() }
+    }
 
     var toastMessage by remember { mutableStateOf<String?>(null) }
     var toastJob by remember { mutableStateOf<Job?>(null) }
@@ -381,6 +391,7 @@ fun HalftoneApp(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 lastInteractionMs = System.currentTimeMillis()
+                sessionStartElapsedMs = watchSessionTracker.syncAndGetStartElapsedMs()
                 aboutInfo = DeviceInfoProvider.collect(context)
                 homeOverrideEnabled = HomeTakeoverPreferences.isOverrideEnabled(context)
                 scope.launch {
@@ -411,8 +422,6 @@ fun HalftoneApp(
         while (true) {
             val current = ZonedDateTime.now()
             val tMs = System.currentTimeMillis()
-            sessionStartMs = SettingsLogic.sessionStart(sessionStartMs, lastTickMs, tMs)
-            lastTickMs = tMs
             now = current
             if (current.minute != lastMinute) {
                 lastMinute = current.minute
@@ -544,7 +553,7 @@ fun HalftoneApp(
         warmNightTint = warmTint,
     )
 
-    val sessionSeconds = ((System.currentTimeMillis() - sessionStartMs) / 1000L).coerceAtLeast(0L)
+    val sessionSeconds = watchSessionTracker.elapsedSeconds(sessionStartElapsedMs)
 
     fun requestOpenSettings() {
         movingTile = null
@@ -603,8 +612,7 @@ fun HalftoneApp(
 
     fun exitAmbient() {
         val nowTs = System.currentTimeMillis()
-        sessionStartMs = nowTs
-        lastTickMs = nowTs
+        sessionStartElapsedMs = watchSessionTracker.reset()
         lastInteractionMs = nowTs
         activeLayer = ActiveLayer.HOME
         homeFocusToken++
