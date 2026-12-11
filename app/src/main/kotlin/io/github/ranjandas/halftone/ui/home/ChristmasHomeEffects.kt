@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -121,6 +123,8 @@ internal class ChristmasElfEngine(
     )
 
     val particles: MutableList<SparkleParticle> = mutableListOf()
+    var particlesActive by mutableStateOf(false)
+        private set
 
     private var initialized = false
 
@@ -158,7 +162,13 @@ internal class ChristmasElfEngine(
         elf.y = ledge.top
     }
 
-    fun step(dt: Float, ledges: List<ElfLedge>, isStill: Boolean, goldColor: Color) {
+    fun step(
+        dt: Float,
+        ledges: List<ElfLedge>,
+        isStill: Boolean,
+        goldColor: Color,
+        stepParticlesToo: Boolean = true,
+    ) {
         if (ledges.isEmpty()) return
         syncLedges(ledges)
         if (isStill) return
@@ -223,7 +233,12 @@ internal class ChristmasElfEngine(
             }
         }
 
-        // Update snow puffs & focus sparkles
+        if (stepParticlesToo) {
+            stepParticles(dt)
+        }
+    }
+
+    fun stepParticles(dt: Float) {
         val iter = particles.listIterator()
         while (iter.hasNext()) {
             val p = iter.next()
@@ -235,6 +250,14 @@ internal class ChristmasElfEngine(
                 iter.remove()
             }
         }
+        if (particles.isEmpty()) {
+            particlesActive = false
+        }
+    }
+
+    fun clearParticles() {
+        particles.clear()
+        particlesActive = false
     }
 
     private fun beginWalk(elf: ElfAgent, cur: ElfLedge, ledges: List<ElfLedge>) {
@@ -269,6 +292,7 @@ internal class ChristmasElfEngine(
                 gravity = 120f,
             )
         }
+        particlesActive = true
     }
 
     fun emitFocusSparkles(centerX: Float, topY: Float, width: Float, goldColor: Color, redColor: Color) {
@@ -285,6 +309,7 @@ internal class ChristmasElfEngine(
                 gravity = 28f,
             )
         }
+        particlesActive = true
     }
 }
 
@@ -299,7 +324,9 @@ internal fun ChristmasHomeEffectsOverlay(
     val palette = LocalHalftonePalette.current
     val isStill = motionMode == MotionMode.STILL
     var elapsedSec by remember { mutableFloatStateOf(0f) }
+    var particleFrameTick by remember { mutableIntStateOf(0) }
 
+    // Elf roaming loop (pauses cleanly during D-pad navigation to keep row scroll silky — #90)
     LaunchedEffect(isStill, pauseAnimation) {
         if (isStill) {
             engine.syncLedges(ledgesProvider())
@@ -314,8 +341,26 @@ internal fun ChristmasHomeEffectsOverlay(
             val dt = ((nowNanos - lastNanos) / 1_000_000_000.0).toFloat().coerceIn(0.001f, 0.06f)
             lastNanos = nowNanos
             elapsedSec = baseElapsedSec + ((nowNanos - startNanos) / 1_000_000_000.0).toFloat()
-            engine.step(dt, ledgesProvider(), isStill = false, goldColor = palette.c3)
+            engine.step(dt, ledgesProvider(), isStill = false, goldColor = palette.c3, stepParticlesToo = false)
             delay(33L)
+        }
+    }
+
+    // #116: Dedicated 60 fps particle loop so focus star sprinkles animate immediately and smoothly
+    // even while background wallpaper & elves pause during D-pad navigation.
+    LaunchedEffect(isStill, engine.particlesActive) {
+        if (isStill) {
+            engine.clearParticles()
+            return@LaunchedEffect
+        }
+        if (!engine.particlesActive) return@LaunchedEffect
+        var lastNanos = withFrameNanos { it }
+        while (engine.particles.isNotEmpty()) {
+            val frameNanos = withFrameNanos { it }
+            val dt = ((frameNanos - lastNanos) / 1_000_000_000.0).toFloat().coerceIn(0.001f, 0.05f)
+            lastNanos = frameNanos
+            engine.stepParticles(dt)
+            particleFrameTick++
         }
     }
 
@@ -324,6 +369,9 @@ internal fun ChristmasHomeEffectsOverlay(
         if (ledges.isEmpty()) return@Canvas
         if (isStill) engine.syncLedges(ledges)
 
+        // Read particleFrameTick so Compose redraws smoothly on every 60 fps sparkle frame
+        @Suppress("UNUSED_VARIABLE")
+        val frameTick = particleFrameTick
         val sec = if (isStill) 0f else elapsedSec
         val unit = density // 1.dp == stage scale px
 
