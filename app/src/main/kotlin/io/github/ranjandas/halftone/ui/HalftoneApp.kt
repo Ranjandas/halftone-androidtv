@@ -680,6 +680,7 @@ fun HalftoneApp(
 
     TvStageLayout(
         palette = palette,
+        animatePaletteTransition = motionMode != MotionMode.STILL,
         modifier = Modifier.onPreviewKeyEvent { ev ->
             if (ev.type != KeyEventType.KeyDown || ev.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent false
             lastInteractionMs = System.currentTimeMillis()
@@ -1046,7 +1047,9 @@ fun HalftoneApp(
                         showToast("Couldn't open Android TV settings")
                     }
                 },
-                onFlash = { flashNonce++ },
+                onFlash = {
+                    if (motionMode == MotionMode.EINK) flashNonce++
+                },
                 onToast = { msg -> showToast(msg) },
                 onClose = {
                     settingsReturnTag = null

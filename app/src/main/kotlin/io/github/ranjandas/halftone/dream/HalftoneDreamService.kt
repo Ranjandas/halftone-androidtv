@@ -181,7 +181,10 @@ class HalftoneDreamService : DreamService() {
             warmNightTint = warmTint,
         )
 
-        TvStageLayout(palette = palette) {
+        TvStageLayout(
+            palette = palette,
+            animatePaletteTransition = motionMode != MotionMode.STILL,
+        ) {
             HalftoneWallpaper(state = wallpaperState)
             AmbientOverlay(
                 now = now,
