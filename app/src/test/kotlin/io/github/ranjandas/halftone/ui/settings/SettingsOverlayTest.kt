@@ -536,4 +536,81 @@ class SettingsOverlayTest {
         val bottomClipScroll = SettingsBringIntoViewSpec.calculateScrollDistance(740f, 80f, viewport)
         assertTrue("Expected positive scroll to bring lower item into pivot, got $bottomClipScroll", bottomClipScroll > 400f)
     }
+
+    @Test
+    fun `Right on First row Hidden keeps focus and scroll unchanged instead of jumping to Remove`() {
+        val scrollState = androidx.compose.foundation.ScrollState(0)
+        val store = HalftoneStore(
+            cur = "you",
+            profiles = listOf(
+                ProfileInfo(id = "you", name = "You", ink = 0, avatar = "star"),
+                ProfileInfo(id = "guest", name = "Guest", ink = 1, avatar = "moon"),
+            ),
+        )
+        val palette = HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
+
+        composeRule.setContent {
+            TvStageLayout(palette = palette) {
+                SettingsOverlay(
+                    store = store,
+                    profile = store.profiles.first(),
+                    settings = ProfileSettings(),
+                    aboutInfo = AppAboutInfo(
+                        versionName = "0.6.1",
+                        versionCode = 61,
+                        buildDate = "2026-12-24",
+                        buildTimestamp = "2026-12-24T00:00:00Z",
+                        gitSha = "abc1234",
+                        buildType = "Debug",
+                        isDefaultHomeLauncher = false,
+                        deviceModel = "TV",
+                        androidVersion = "14",
+                        apiLevel = 34,
+                        displayResolution = "1920×1080",
+                        refreshRateHz = 60,
+                        rendererKind = WallpaperRendererKind.AGSL_SHADER,
+                        repoUrl = "https://github.com/Ranjandas/halftone-androidtv",
+                        guideUrl = "https://ranjandas.github.io/halftone-androidtv/guide.html",
+                    ),
+                    previewPart = null,
+                    previewLate = false,
+                    onUpdateSettings = {},
+                    onResetProfile = {},
+                    onPreviewPartChange = {},
+                    onPreviewLateChange = {},
+                    onOpenHomeSettings = {},
+                    onOpenDeviceSettings = {},
+                    onFlash = {},
+                    onToast = {},
+                    onClose = {},
+                    scrollState = scrollState,
+                )
+            }
+        }
+
+        // Move to First row -> Hidden (last option in right-column row) and press Right
+        composeRule.onNodeWithTag("pref_row_off").performScrollTo().requestFocus()
+        composeRule.waitForIdle()
+        val scrollBefore = scrollState.value
+        composeRule.onNodeWithTag("pref_row_off").assertIsFocused()
+
+        composeRule.onNodeWithTag("pref_row_off").performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("pref_row_off").assertIsFocused()
+        assertEquals("Scroll position should not change on cancelled Right", scrollBefore, scrollState.value)
+
+        // Left-column first option ("No" / pref_ask_false) cancels Left
+        composeRule.onNodeWithTag("pref_ask_false").performScrollTo().requestFocus()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("pref_ask_false").performKeyInput { pressKey(Key.DirectionLeft) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("pref_ask_false").assertIsFocused()
+
+        // Left-column last option ("Yes" / pref_ask_true) still moves Right into the right-column row
+        composeRule.onNodeWithTag("pref_ask_true").requestFocus()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("pref_ask_true").performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("pref_row_recent").assertIsFocused()
+    }
 }

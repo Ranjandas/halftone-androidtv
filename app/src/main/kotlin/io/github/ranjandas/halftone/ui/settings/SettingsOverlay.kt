@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import android.graphics.Paint as AndroidPaint
 import androidx.compose.ui.geometry.Offset
@@ -1859,6 +1860,9 @@ private fun HalftoneTogglePill(
     }
 }
 
+private val LocalPrefCancelLeftEdge = androidx.compose.runtime.compositionLocalOf { true }
+private val LocalPrefCancelRightEdge = androidx.compose.runtime.compositionLocalOf { true }
+
 @Composable
 private fun PreferencePairRow(
     left: @Composable () -> Unit,
@@ -1869,8 +1873,20 @@ private fun PreferencePairRow(
         horizontalArrangement = Arrangement.spacedBy(56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.weight(1f)) { left() }
-        Box(modifier = Modifier.weight(1f)) { right() }
+        Box(modifier = Modifier.weight(1f)) {
+            CompositionLocalProvider(
+                LocalPrefCancelLeftEdge provides true,
+                LocalPrefCancelRightEdge provides false,
+                content = left,
+            )
+        }
+        Box(modifier = Modifier.weight(1f)) {
+            CompositionLocalProvider(
+                LocalPrefCancelLeftEdge provides false,
+                LocalPrefCancelRightEdge provides true,
+                content = right,
+            )
+        }
     }
 }
 
@@ -1884,6 +1900,8 @@ private fun SegmentedPrefRow(
     onSelect: (String) -> Unit,
 ) {
     val palette = LocalHalftonePalette.current
+    val cancelLeft = LocalPrefCancelLeftEdge.current
+    val cancelRight = LocalPrefCancelRightEdge.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1898,15 +1916,26 @@ private fun SegmentedPrefRow(
                 .padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            options.forEach { (value, title) ->
+            options.forEachIndexed { index, (value, title) ->
                 val active = currentValue == value
+                val isFirst = index == 0
+                val isLast = index == options.lastIndex
                 HalftoneFocusable(
                     onClick = { onSelect(value) },
                     cornerRadius = 999.dp,
                     tinted = false,
                     selected = active,
                     motionMode = motionMode,
-                    modifier = Modifier.testTag("${testPrefix}_$value"),
+                    modifier = Modifier
+                        .focusProperties {
+                            if (isFirst && cancelLeft) {
+                                left = FocusRequester.Cancel
+                            }
+                            if (isLast && cancelRight) {
+                                right = FocusRequester.Cancel
+                            }
+                        }
+                        .testTag("${testPrefix}_$value"),
                 ) {
                     Text(
                         text = title,
