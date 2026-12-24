@@ -599,17 +599,17 @@ class SettingsOverlayTest {
         composeRule.onNodeWithTag("pref_row_off").assertIsFocused()
         assertEquals("Scroll position should not change on cancelled Right", scrollBefore, scrollState.value)
 
-        // Left-column first option cancels Left
-        composeRule.onNodeWithTag("pref_ask_true").performScrollTo().requestFocus()
+        // Left-column first option ("No" / pref_ask_false) cancels Left
+        composeRule.onNodeWithTag("pref_ask_false").performScrollTo().requestFocus()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("pref_ask_true").performKeyInput { pressKey(Key.DirectionLeft) }
+        composeRule.onNodeWithTag("pref_ask_false").performKeyInput { pressKey(Key.DirectionLeft) }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("pref_ask_true").assertIsFocused()
+        composeRule.onNodeWithTag("pref_ask_false").assertIsFocused()
 
-        // Left-column last option still moves Right into the right-column row
-        composeRule.onNodeWithTag("pref_ask_false").requestFocus()
+        // Left-column last option ("Yes" / pref_ask_true) still moves Right into the right-column row
+        composeRule.onNodeWithTag("pref_ask_true").requestFocus()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("pref_ask_false").performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.onNodeWithTag("pref_ask_true").performKeyInput { pressKey(Key.DirectionRight) }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("pref_row_recent").assertIsFocused()
     }
