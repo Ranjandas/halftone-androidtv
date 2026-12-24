@@ -44,6 +44,7 @@ internal data class ElfLedge(
     val left: Float,
     val right: Float,
     val top: Float,
+    val anchorLeft: Float = left,
 )
 
 internal enum class ElfState {
@@ -60,12 +61,14 @@ internal data class ElfAgent(
     var cardId: String = "",
     var x: Float = 0f,
     var y: Float = 0f,
+    var localOffsetX: Float = 0f,
     var state: ElfState = ElfState.SIT,
     var stateTimer: Float = 60f,
     var dir: Float = 1f,
     val walkSpeed: Float = 66f,
     var edgeX: Float = 0f,
     var targetCardId: String = "",
+    var targetLocalOffsetX: Float = 0f,
     var arcStartX: Float = 0f,
     var arcStartY: Float = 0f,
     var arcEndX: Float = 0f,
@@ -144,14 +147,40 @@ internal class ChristmasElfEngine(
         }
         val byId = ledges.associateBy { it.id }
         for (elf in elves) {
+            if (elf.state == ElfState.FALL) {
+                val target = byId[elf.targetCardId] ?: findNearestLedge(elf, ledges, elf.arcEndX).also { nearest ->
+                    elf.targetCardId = nearest.id
+                    val midX = (nearest.left + nearest.right) * 0.5f
+                    elf.targetLocalOffsetX = midX - nearest.anchorLeft
+                }
+                elf.arcEndX = (target.anchorLeft + elf.targetLocalOffsetX).coerceIn(target.left, target.right)
+                elf.arcEndY = target.top
+                continue
+            }
             val cur = byId[elf.cardId]
             if (cur == null) {
-                placeOnLedge(elf, ledges.first(), preferRight = elf === elves[0])
-            } else if (elf.state == ElfState.SIT || elf.state == ElfState.LAND) {
+                val nearest = findNearestLedge(elf, ledges, elf.x)
+                placeOnLedge(elf, nearest, preferRight = elf === elves[0])
+            } else {
                 elf.y = cur.top
-                elf.x = elf.x.coerceIn(cur.left, cur.right)
+                when (elf.state) {
+                    ElfState.SIT, ElfState.LAND -> {
+                        elf.x = (cur.anchorLeft + elf.localOffsetX).coerceIn(cur.left, cur.right)
+                    }
+                    ElfState.WALK -> {
+                        elf.x = cur.anchorLeft + elf.localOffsetX
+                        elf.edgeX = if (elf.dir > 0f) cur.right + 8f else cur.left - 8f
+                    }
+                    ElfState.FALL -> Unit
+                }
             }
         }
+    }
+
+    private fun findNearestLedge(elf: ElfAgent, ledges: List<ElfLedge>, refX: Float): ElfLedge {
+        val occupied = elves.filter { it !== elf }.map { it.cardId }.toSet()
+        val candidates = ledges.filter { it.id !in occupied }.ifEmpty { ledges }
+        return candidates.minByOrNull { abs((it.left + it.right) * 0.5f - refX) } ?: ledges.first()
     }
 
     private fun placeOnLedge(elf: ElfAgent, ledge: ElfLedge, preferRight: Boolean) {
@@ -159,6 +188,7 @@ internal class ChristmasElfEngine(
         elf.state = ElfState.SIT
         val span = (ledge.right - ledge.left).coerceAtLeast(1f)
         elf.x = if (preferRight) ledge.right - minOf(28f, span * 0.25f) else ledge.left + minOf(32f, span * 0.25f)
+        elf.localOffsetX = elf.x - ledge.anchorLeft
         elf.y = ledge.top
     }
 
@@ -175,10 +205,36 @@ internal class ChristmasElfEngine(
 
         val byId = ledges.associateBy { it.id }
         for (elf in elves) {
+            if (elf.state == ElfState.FALL) {
+                elf.arcT += dt / elf.arcDur
+                if (elf.arcT >= 1f) {
+                    elf.cardId = elf.targetCardId
+                    val landed = byId[elf.targetCardId]
+                    if (landed != null) {
+                        elf.x = (landed.anchorLeft + elf.targetLocalOffsetX).coerceIn(landed.left, landed.right)
+                        elf.y = landed.top
+                        elf.localOffsetX = elf.x - landed.anchorLeft
+                    } else {
+                        elf.x = elf.arcEndX
+                        elf.y = elf.arcEndY
+                    }
+                    elf.state = ElfState.LAND
+                    elf.stateTimer = 0.42f
+                    spawnSnowPuff(elf.x, elf.y, 9, goldColor)
+                } else {
+                    val u = elf.arcT
+                    val inv = 1f - u
+                    val midX = (elf.arcStartX + elf.arcEndX) * 0.5f
+                    elf.x = inv * inv * elf.arcStartX + 2f * inv * u * midX + u * u * elf.arcEndX
+                    elf.y = inv * inv * elf.arcStartY + 2f * inv * u * elf.arcPeakY + u * u * elf.arcEndY
+                }
+                continue
+            }
             val cur = byId[elf.cardId] ?: continue
             when (elf.state) {
                 ElfState.SIT -> {
                     elf.y = cur.top
+                    elf.x = (cur.anchorLeft + elf.localOffsetX).coerceIn(cur.left, cur.right)
                     elf.stateTimer -= dt
                     if (elf.stateTimer <= 0f) {
                         beginWalk(elf, cur, ledges)
@@ -186,12 +242,16 @@ internal class ChristmasElfEngine(
                 }
                 ElfState.WALK -> {
                     elf.y = cur.top
-                    elf.x += elf.dir * elf.walkSpeed * dt
+                    elf.localOffsetX += elf.dir * elf.walkSpeed * dt
+                    elf.x = cur.anchorLeft + elf.localOffsetX
+                    elf.edgeX = if (elf.dir > 0f) cur.right + 8f else cur.left - 8f
                     val reachedEdge = if (elf.dir > 0f) elf.x >= elf.edgeX else elf.x <= elf.edgeX
                     if (reachedEdge) {
                         val target = byId[elf.targetCardId] ?: cur
                         val inset = minOf(24f, (target.right - target.left) * 0.25f)
                         val landX = target.left + inset + random.nextFloat() * max(1f, target.right - target.left - inset * 2f)
+                        elf.targetCardId = target.id
+                        elf.targetLocalOffsetX = landX - target.anchorLeft
                         elf.arcStartX = elf.x
                         elf.arcStartY = elf.y
                         elf.arcEndX = landX
@@ -206,24 +266,10 @@ internal class ChristmasElfEngine(
                         spawnSnowPuff(elf.x, elf.y, 5, goldColor)
                     }
                 }
-                ElfState.FALL -> {
-                    elf.arcT += dt / elf.arcDur
-                    if (elf.arcT >= 1f) {
-                        elf.cardId = elf.targetCardId
-                        elf.x = elf.arcEndX
-                        elf.y = elf.arcEndY
-                        elf.state = ElfState.LAND
-                        elf.stateTimer = 0.42f
-                        spawnSnowPuff(elf.x, elf.y, 9, goldColor)
-                    } else {
-                        val u = elf.arcT
-                        val inv = 1f - u
-                        val midX = (elf.arcStartX + elf.arcEndX) * 0.5f
-                        elf.x = inv * inv * elf.arcStartX + 2f * inv * u * midX + u * u * elf.arcEndX
-                        elf.y = inv * inv * elf.arcStartY + 2f * inv * u * elf.arcPeakY + u * u * elf.arcEndY
-                    }
-                }
+                ElfState.FALL -> Unit
                 ElfState.LAND -> {
+                    elf.y = cur.top
+                    elf.x = (cur.anchorLeft + elf.localOffsetX).coerceIn(cur.left, cur.right)
                     elf.stateTimer -= dt
                     if (elf.stateTimer <= 0f) {
                         elf.state = ElfState.SIT
@@ -319,6 +365,7 @@ internal fun ChristmasHomeEffectsOverlay(
     ledgesProvider: () -> List<ElfLedge>,
     motionMode: MotionMode,
     pauseAnimation: Boolean = false,
+    ledgeRevisionProvider: () -> Int = { 0 },
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalHalftonePalette.current
@@ -326,7 +373,7 @@ internal fun ChristmasHomeEffectsOverlay(
     var elapsedSec by remember { mutableFloatStateOf(0f) }
     var particleFrameTick by remember { mutableIntStateOf(0) }
 
-    // Elf roaming loop (pauses cleanly during D-pad navigation to keep row scroll silky — #90)
+    // Elf roaming loop
     LaunchedEffect(isStill, pauseAnimation) {
         if (isStill) {
             engine.syncLedges(ledgesProvider())
@@ -347,7 +394,6 @@ internal fun ChristmasHomeEffectsOverlay(
     }
 
     // #116: Dedicated 60 fps particle loop so focus star sprinkles animate immediately and smoothly
-    // even while background wallpaper & elves pause during D-pad navigation.
     LaunchedEffect(isStill, engine.particlesActive) {
         if (isStill) {
             engine.clearParticles()
@@ -365,9 +411,12 @@ internal fun ChristmasHomeEffectsOverlay(
     }
 
     Canvas(modifier = modifier.fillMaxSize()) {
+        // Read ledgeRevisionProvider so tile scroll/reorder frames immediately redraw & sync elves at 60 fps.
+        @Suppress("UNUSED_VARIABLE")
+        val ledgeRev = ledgeRevisionProvider()
         val ledges = ledgesProvider()
         if (ledges.isEmpty()) return@Canvas
-        if (isStill) engine.syncLedges(ledges)
+        engine.syncLedges(ledges)
 
         // Read particleFrameTick so Compose redraws smoothly on every 60 fps sparkle frame
         @Suppress("UNUSED_VARIABLE")
