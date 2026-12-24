@@ -30,8 +30,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -184,13 +187,20 @@ fun HomeScreen(
     val scrollScope = rememberCoroutineScope()
     val rootCoordsRef = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val cardLedgesMap = remember { LinkedHashMap<String, ElfLedge>() }
+    var ledgeRevision by remember { mutableIntStateOf(0) }
     val elfEngine = remember { ChristmasElfEngine() }
+
+    fun removeCardLedge(id: String) {
+        if (cardLedgesMap.remove(id) != null) {
+            ledgeRevision++
+        }
+    }
 
     fun recordCardLedge(id: String, coords: LayoutCoordinates) {
         if (!isChristmas) return
         val root = rootCoordsRef[0] ?: return
         if (!root.isAttached || !coords.isAttached) {
-            cardLedgesMap.remove(id)
+            removeCardLedge(id)
             return
         }
         val rootW = root.size.width.toFloat()
@@ -202,14 +212,14 @@ fun HomeScreen(
         val w = coords.size.width.toFloat()
         val h = coords.size.height.toFloat()
         if (w <= 0f || h <= 0f) {
-            cardLedgesMap.remove(id)
+            removeCardLedge(id)
             return
         }
 
         // #58: Drop tiles scrolled outside the visible stage margins so elves never float in empty margins.
         val stageMargin = 48f * scale
         if (pos.x + w <= stageMargin || pos.x >= rootW - stageMargin || pos.y < 0f || pos.y > rootH) {
-            cardLedgesMap.remove(id)
+            removeCardLedge(id)
             return
         }
 
@@ -218,18 +228,24 @@ fun HomeScreen(
         // regardless of how far the LazyRow has scrolled.
         val isRowTile = id.startsWith("recent_") || id.startsWith("app_") || id == "settings_tile"
         val headingSafeMinX = if (isRowTile) 340f * scale else stageMargin
-        val left = maxOf(pos.x + inset, headingSafeMinX, stageMargin)
+        val anchorLeft = pos.x + inset
+        val left = maxOf(anchorLeft, headingSafeMinX, stageMargin)
         val right = minOf(pos.x + w - inset, rootW - stageMargin)
         if (right - left < 44f * scale) {
-            cardLedgesMap.remove(id)
+            removeCardLedge(id)
             return
         }
-        cardLedgesMap[id] = ElfLedge(
+        val updated = ElfLedge(
             id = id,
             left = left,
             right = right,
             top = pos.y,
+            anchorLeft = anchorLeft,
         )
+        if (cardLedgesMap[id] != updated) {
+            cardLedgesMap[id] = updated
+            ledgeRevision++
+        }
     }
 
     fun emitFocusSparkle(id: String) {
@@ -595,9 +611,9 @@ fun HomeScreen(
                                 val colorK = palette.processColor(baseIdx + 3)
                                 val hiColor = palette.processColor(baseIdx + 1)
 
-                                val recentId = "recent_$idx"
+                                val recentId = "recent_${entry.name}"
                                 DisposableEffect(recentId) {
-                                    onDispose { cardLedgesMap.remove(recentId) }
+                                    onDispose { removeCardLedge(recentId) }
                                 }
                                 HalftoneFocusable(
                                     onClick = { onOpenApp(entry.name) },
@@ -675,9 +691,9 @@ fun HomeScreen(
                                 it.packageName == settings.added.firstOrNull { a -> a.name == name }?.id
                             } ?: resolveStarterEntry(name, installedApps)
 
-                            val appLedgeId = "app_$index"
+                            val appLedgeId = "app_$name"
                             DisposableEffect(appLedgeId) {
-                                onDispose { cardLedgesMap.remove(appLedgeId) }
+                                onDispose { removeCardLedge(appLedgeId) }
                             }
                             AppTileButton(
                                 name = name,
@@ -860,6 +876,7 @@ fun HomeScreen(
                 ledgesProvider = { cardLedgesMap.values.toList() },
                 motionMode = motionMode,
                 pauseAnimation = pauseAnimation,
+                ledgeRevisionProvider = { ledgeRevision },
             )
         }
     }

@@ -73,6 +73,44 @@ class ChristmasAndEinkThemeTest {
     }
 
     @Test
+    fun `ChristmasElfEngine moves sitting elves in lockstep with scrolling tiles and picks nearest tile if scrolled off`() {
+        val engine = ChristmasElfEngine(Random(99))
+        val initialLedges = listOf(
+            ElfLedge("app_YouTube", left = 360f, right = 540f, top = 860f, anchorLeft = 360f),
+            ElfLedge("app_Netflix", left = 560f, right = 740f, top = 860f, anchorLeft = 560f),
+            ElfLedge("app_Disney", left = 760f, right = 940f, top = 860f, anchorLeft = 760f),
+            ElfLedge("app_ABC", left = 960f, right = 1140f, top = 860f, anchorLeft = 960f),
+        )
+        engine.syncLedges(initialLedges)
+        val pip = engine.elves[0]
+        val holly = engine.elves[1]
+        assertEquals("app_YouTube", pip.cardId)
+        assertEquals("app_Disney", holly.cardId)
+        val pipStartX = pip.x
+        val hollyStartX = holly.x
+
+        // Scroll the row left by 80px: both elves should shift left by exactly 80px in lockstep with their tiles.
+        val scrolledLedges = initialLedges.map {
+            it.copy(
+                left = maxOf(it.left - 80f, 340f),
+                right = it.right - 80f,
+                anchorLeft = it.anchorLeft - 80f,
+            )
+        }
+        engine.syncLedges(scrolledLedges)
+        assertEquals(pipStartX - 80f, pip.x, 0.01f)
+        assertEquals(hollyStartX - 80f, holly.x, 0.01f)
+
+        // Remove Holly's tile (app_Disney) and verify Holly relocates to the nearest visible unoccupied tile (Netflix or ABC), not far-away YouTube.
+        val withoutDisney = scrolledLedges.filterNot { it.id == "app_Disney" }
+        engine.syncLedges(withoutDisney)
+        assertTrue(
+            "Expected Holly to relocate to nearest visible tile (app_Netflix or app_ABC), got ${holly.cardId}",
+            holly.cardId == "app_Netflix" || holly.cardId == "app_ABC",
+        )
+    }
+
+    @Test
     fun `ChristmasHomeEffectsOverlay animates focus star sparkles immediately even when pauseAnimation is true`() {
         val palette = HalftoneColors.fromTheme(HalftoneThemes.CHRISTMAS)
         val engine = ChristmasElfEngine(Random(7))
