@@ -1,12 +1,9 @@
 package io.github.ranjandas.halftone.ui.theme
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import io.github.ranjandas.halftone.core.HalftoneTheme
 import io.github.ranjandas.halftone.core.HalftoneThemes
@@ -68,46 +65,11 @@ val LocalHalftonePalette = compositionLocalOf {
     HalftoneColors.fromTheme(HalftoneThemes.NEWSPRINT)
 }
 
+/**
+ * Resolves the target [HalftoneColors] in a single composition so changing themes never triggers
+ * per-frame recompositions across the whole UI tree (#120). Visual 600 ms palette crossfading is
+ * performed in the GPU draw phase by [TvStageLayout].
+ */
 @Composable
-fun rememberAnimatedHalftonePalette(theme: HalftoneTheme): HalftoneColors {
-    val target = HalftoneColors.fromTheme(theme)
-    val spec = tween<Color>(durationMillis = 600)
-    val fSpec = tween<Float>(durationMillis = 600)
-
-    val paper by animateColorAsState(target.paper, spec, label = "paper")
-    val ink by animateColorAsState(target.ink, spec, label = "ink")
-    val accent by animateColorAsState(target.accent, spec, label = "accent")
-    val c1 by animateColorAsState(target.c1, spec, label = "c1")
-    val c2 by animateColorAsState(target.c2, spec, label = "c2")
-    val c3 by animateColorAsState(target.c3, spec, label = "c3")
-    val c4 by animateColorAsState(target.c4, spec, label = "c4")
-    val c5 by animateColorAsState(target.c5, spec, label = "c5")
-    val soft by animateColorAsState(target.soft, spec, label = "soft")
-    val rule by animateColorAsState(target.rule, spec, label = "rule")
-    val line by animateColorAsState(target.line, spec, label = "line")
-    val card by animateColorAsState(target.card, spec, label = "card")
-    val dim by animateColorAsState(target.dim, spec, label = "dim")
-    val blobOpacity by animateFloatAsState(target.blobOpacity, fSpec, label = "blobOpacity")
-    val fibreOpacity by animateFloatAsState(target.fibreOpacity, fSpec, label = "fibreOpacity")
-
-    return HalftoneColors(
-        themeId = target.themeId,
-        themeName = target.themeName,
-        paper = paper,
-        ink = ink,
-        accent = accent,
-        c1 = c1,
-        c2 = c2,
-        c3 = c3,
-        c4 = c4,
-        c5 = c5,
-        soft = soft,
-        rule = rule,
-        line = line,
-        card = card,
-        dim = dim,
-        blobOpacity = blobOpacity,
-        fibreOpacity = fibreOpacity,
-        isDark = target.isDark,
-    )
-}
+fun rememberAnimatedHalftonePalette(theme: HalftoneTheme): HalftoneColors =
+    remember(theme) { HalftoneColors.fromTheme(theme) }
