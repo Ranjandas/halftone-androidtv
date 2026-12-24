@@ -4,17 +4,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import io.github.ranjandas.halftone.core.DayPart
 import io.github.ranjandas.halftone.core.ForecastData
 import io.github.ranjandas.halftone.core.HalftoneStore
@@ -28,6 +35,7 @@ import io.github.ranjandas.halftone.ui.theme.TvStageLayout
 import io.github.ranjandas.halftone.ui.wallpaper.WallpaperRendererKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +43,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
+@OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "w1920dp-h1080dp-land-mdpi")
 class SettingsOverlayTest {
@@ -332,8 +341,36 @@ class SettingsOverlayTest {
         composeRule.onNodeWithTag("prof_rename_you").performScrollTo().performClick()
         assertEquals("you", renamed)
 
-        composeRule.onNodeWithTag("prof_remove_guest").performScrollTo().performClick()
+        // First OK on Remove arms confirmation without deleting (#121)
+        composeRule.onNodeWithTag("prof_remove_guest").performScrollTo().requestFocus()
+        composeRule.onNodeWithTag("prof_remove_guest").assertIsFocused()
+        composeRule.onNodeWithTag("prof_remove_guest").performKeyInput { pressKey(Key.DirectionCenter) }
+        assertNull(profileRemoved)
+        composeRule.onNodeWithTag("prof_remove_guest").assertTextEquals("Press OK again to remove")
+
+        // Moving focus away cancels the armed confirmation
+        composeRule.onNodeWithTag("prof_kids_guest").requestFocus()
+        composeRule.waitForIdle()
+        assertNull(profileRemoved)
+        composeRule.onNodeWithTag("prof_remove_guest").assertTextEquals("Remove")
+
+        // Timeout also cancels while keeping focus on the Remove button
+        composeRule.onNodeWithTag("prof_remove_guest").requestFocus()
+        composeRule.onNodeWithTag("prof_remove_guest").performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.onNodeWithTag("prof_remove_guest").assertTextEquals("Press OK again to remove")
+        composeRule.mainClock.advanceTimeBy(4100L)
+        composeRule.waitForIdle()
+        assertNull(profileRemoved)
+        composeRule.onNodeWithTag("prof_remove_guest").assertTextEquals("Remove")
+        composeRule.onNodeWithTag("prof_remove_guest").assertIsFocused()
+
+        // Second OK while armed confirms profile removal
+        composeRule.onNodeWithTag("prof_remove_guest").performKeyInput { pressKey(Key.DirectionCenter) }
+        assertNull(profileRemoved)
+        composeRule.onNodeWithTag("prof_remove_guest").assertTextEquals("Press OK again to remove")
+        composeRule.onNodeWithTag("prof_remove_guest").performKeyInput { pressKey(Key.DirectionCenter) }
         assertEquals("guest", profileRemoved)
+        composeRule.onNodeWithTag("prof_remove_guest").assertTextEquals("Remove")
 
         composeRule.onNodeWithTag("prof_add").performScrollTo().performClick()
         assertEquals(1, addedCount)
