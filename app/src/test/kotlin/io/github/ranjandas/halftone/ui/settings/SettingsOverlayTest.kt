@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.requestFocus
 import io.github.ranjandas.halftone.core.DayPart
 import io.github.ranjandas.halftone.core.ForecastData
 import io.github.ranjandas.halftone.core.HalftoneStore
@@ -28,6 +30,7 @@ import io.github.ranjandas.halftone.ui.theme.TvStageLayout
 import io.github.ranjandas.halftone.ui.wallpaper.WallpaperRendererKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -332,8 +335,33 @@ class SettingsOverlayTest {
         composeRule.onNodeWithTag("prof_rename_you").performScrollTo().performClick()
         assertEquals("you", renamed)
 
-        composeRule.onNodeWithTag("prof_remove_guest").performScrollTo().performClick()
+        // First OK on Remove arms confirmation without deleting (#121)
+        composeRule.onNodeWithTag("prof_remove_guest").performScrollTo().requestFocus().performClick()
+        assertNull(profileRemoved)
+        composeRule.onNodeWithText("Press OK again to remove").assertExists()
+
+        // Moving focus away cancels the armed confirmation
+        composeRule.onNodeWithTag("prof_kids_guest").requestFocus()
+        composeRule.waitForIdle()
+        assertNull(profileRemoved)
+        composeRule.onNodeWithText("Remove").assertExists()
+
+        // Timeout also cancels while keeping focus on the Remove button
+        composeRule.onNodeWithTag("prof_remove_guest").requestFocus().performClick()
+        composeRule.onNodeWithText("Press OK again to remove").assertExists()
+        composeRule.mainClock.advanceTimeBy(4100L)
+        composeRule.waitForIdle()
+        assertNull(profileRemoved)
+        composeRule.onNodeWithText("Remove").assertExists()
+        composeRule.onNodeWithTag("prof_remove_guest").assertIsFocused()
+
+        // Second OK while armed confirms profile removal
+        composeRule.onNodeWithTag("prof_remove_guest").performClick()
+        assertNull(profileRemoved)
+        composeRule.onNodeWithText("Press OK again to remove").assertExists()
+        composeRule.onNodeWithTag("prof_remove_guest").performClick()
         assertEquals("guest", profileRemoved)
+        composeRule.onNodeWithText("Remove").assertExists()
 
         composeRule.onNodeWithTag("prof_add").performScrollTo().performClick()
         assertEquals(1, addedCount)

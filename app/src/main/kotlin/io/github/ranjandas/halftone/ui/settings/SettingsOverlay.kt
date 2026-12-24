@@ -921,6 +921,13 @@ fun SettingsOverlay(
             }
 
             // 6. Profiles management
+            var armedRemoveProfileId by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(armedRemoveProfileId) {
+                if (armedRemoveProfileId != null) {
+                    delay(4000L)
+                    armedRemoveProfileId = null
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Text(
                     "Profiles",
@@ -1017,11 +1024,26 @@ fun SettingsOverlay(
                                     )
                                 }
                                 if (SettingsLogic.canRemoveProfile(store.profiles, p.id, store.cur)) {
+                                    val isArmedRemove = armedRemoveProfileId == p.id
                                     SettingsActionPill(
-                                        label = "Remove",
+                                        label = if (isArmedRemove) "Press OK again to remove" else "Remove",
                                         tag = "prof_remove_${p.id}",
                                         motionMode = motionMode,
-                                        onClick = { onRemoveProfile(p) },
+                                        accentColor = if (isArmedRemove) palette.c1 else palette.accent,
+                                        tinted = isArmedRemove,
+                                        onFocusChanged = { focused ->
+                                            if (!focused && armedRemoveProfileId == p.id) {
+                                                armedRemoveProfileId = null
+                                            }
+                                        },
+                                        onClick = {
+                                            if (armedRemoveProfileId != p.id) {
+                                                armedRemoveProfileId = p.id
+                                            } else {
+                                                armedRemoveProfileId = null
+                                                onRemoveProfile(p)
+                                            }
+                                        },
                                     )
                                 }
                             }
@@ -1904,6 +1926,8 @@ private fun SettingsActionPill(
     tag: String,
     motionMode: MotionMode,
     accentColor: Color = LocalHalftonePalette.current.accent,
+    tinted: Boolean = false,
+    onFocusChanged: ((Boolean) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val palette = LocalHalftonePalette.current
@@ -1911,8 +1935,9 @@ private fun SettingsActionPill(
         onClick = onClick,
         accentColor = accentColor,
         cornerRadius = 999.dp,
-        tinted = false,
+        tinted = tinted,
         motionMode = motionMode,
+        onFocusChanged = onFocusChanged,
         modifier = Modifier.testTag(tag),
     ) {
         Text(
