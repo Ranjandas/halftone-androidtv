@@ -11,6 +11,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -345,31 +346,31 @@ class SettingsOverlayTest {
         composeRule.onNodeWithTag("prof_remove_guest").assertIsFocused()
         composeRule.onNodeWithTag("prof_remove_guest").performKeyInput { pressKey(Key.DirectionCenter) }
         assertNull(profileRemoved)
-        composeRule.onNodeWithText("Press OK again to remove").assertExists()
+        composeRule.onNodeWithTag("prof_remove_guest").assertTextEquals("Press OK again to remove")
 
         // Moving focus away cancels the armed confirmation
         composeRule.onNodeWithTag("prof_kids_guest").requestFocus()
         composeRule.waitForIdle()
         assertNull(profileRemoved)
-        composeRule.onNodeWithText("Remove").assertExists()
+        composeRule.onNodeWithTag("prof_remove_guest").assertTextEquals("Remove")
 
         // Timeout also cancels while keeping focus on the Remove button
         composeRule.onNodeWithTag("prof_remove_guest").requestFocus()
         composeRule.onNodeWithTag("prof_remove_guest").performKeyInput { pressKey(Key.DirectionCenter) }
-        composeRule.onNodeWithText("Press OK again to remove").assertExists()
+        composeRule.onNodeWithTag("prof_remove_guest").assertTextEquals("Press OK again to remove")
         composeRule.mainClock.advanceTimeBy(4100L)
         composeRule.waitForIdle()
         assertNull(profileRemoved)
-        composeRule.onNodeWithText("Remove").assertExists()
+        composeRule.onNodeWithTag("prof_remove_guest").assertTextEquals("Remove")
         composeRule.onNodeWithTag("prof_remove_guest").assertIsFocused()
 
         // Second OK while armed confirms profile removal
         composeRule.onNodeWithTag("prof_remove_guest").performKeyInput { pressKey(Key.DirectionCenter) }
         assertNull(profileRemoved)
-        composeRule.onNodeWithText("Press OK again to remove").assertExists()
+        composeRule.onNodeWithTag("prof_remove_guest").assertTextEquals("Press OK again to remove")
         composeRule.onNodeWithTag("prof_remove_guest").performKeyInput { pressKey(Key.DirectionCenter) }
         assertEquals("guest", profileRemoved)
-        composeRule.onNodeWithText("Remove").assertExists()
+        composeRule.onNodeWithTag("prof_remove_guest").assertTextEquals("Remove")
 
         composeRule.onNodeWithTag("prof_add").performScrollTo().performClick()
         assertEquals(1, addedCount)
