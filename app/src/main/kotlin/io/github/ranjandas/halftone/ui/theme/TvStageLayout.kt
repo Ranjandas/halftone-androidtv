@@ -54,12 +54,12 @@ fun TvStageLayout(
     val snapshotLayer = rememberGraphicsLayer()
     val fadeAlpha = remember { Animatable(0f) }
     var lastThemeKey by remember { mutableStateOf(themeKey) }
-    var hasSnapshot by remember { mutableStateOf(false) }
+    val hasSnapshotRef = remember { BooleanArray(1) }
     var isCrossfading by remember { mutableStateOf(false) }
 
     LaunchedEffect(themeKey, animatePaletteTransition) {
         if (themeKey == lastThemeKey) return@LaunchedEffect
-        if (!animatePaletteTransition || !hasSnapshot) {
+        if (!animatePaletteTransition || !hasSnapshotRef[0]) {
             lastThemeKey = themeKey
             isCrossfading = false
             fadeAlpha.snapTo(0f)
@@ -114,7 +114,7 @@ fun TvStageLayout(
                                 snapshotLayer.record {
                                     this@drawWithContent.drawContent()
                                 }
-                                hasSnapshot = true
+                                hasSnapshotRef[0] = true
                                 drawLayer(snapshotLayer)
                             } else {
                                 drawContent()
@@ -122,7 +122,7 @@ fun TvStageLayout(
                         } else {
                             drawContent()
                             val overlayAlpha = if (themePending) 1f else fadeAlpha.value
-                            if (hasSnapshot && overlayAlpha > 0.001f) {
+                            if (hasSnapshotRef[0] && overlayAlpha > 0.001f) {
                                 snapshotLayer.alpha = overlayAlpha
                                 drawLayer(snapshotLayer)
                             }

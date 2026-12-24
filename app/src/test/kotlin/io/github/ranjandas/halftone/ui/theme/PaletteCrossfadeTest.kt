@@ -49,6 +49,8 @@ class PaletteCrossfadeTest {
         composeRule.runOnIdle {
             currentTheme = HalftoneThemes.NIGHT_PAPER
         }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.waitForIdle()
         composeRule.mainClock.advanceTimeBy(100L)
         composeRule.waitForIdle()
         assertEquals(HalftoneThemes.NIGHT_PAPER.id, lastSeenThemeId)
